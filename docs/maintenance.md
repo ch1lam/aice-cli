@@ -134,6 +134,14 @@ Keep reproducible verification commands and evaluation task specifications.
 Session recovery and supported-format rejection are current behavior, not
 historical documentation.
 
+When a change alters behavior, search the repository for text that describes
+it, such as other guides, code comments, user-facing strings and test comments,
+and correct that text in the same change. Check new text against the code it
+describes before committing it; a change can also write wrong text itself.
+Prefer a [documentation check](collaboration.md#documentation-checks) to a
+second hand-maintained copy of a value, and delete text that only restates
+code.
+
 State the actor explicitly, put a condition before its action, and give each
 instruction one main operation. Use Process, Session and Agent run consistently;
 see [configuration lifetimes](configuration.md#configuration-lifetimes). Apply

@@ -47,7 +47,9 @@ and `View` through messages instead of setting model fields.
 
 When restructuring an area, first write lean boundary tests against the old
 code, then delete the area's superseded tests, then refactor with those tests
-unchanged. Packages untouched by a refactor are pruned the same way as
+unchanged. Boundary tests are the contract; internal tests are scaffolding a
+refactor may replace. A change that deletes or weakens a test states which
+and why, so a test is never loosened silently to make a change pass. Packages untouched by a refactor are pruned the same way as
 separate, per-package changes. The long-run target is about half as many test
 lines as production lines.
 
