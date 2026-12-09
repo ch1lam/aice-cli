@@ -194,27 +194,27 @@ func decodeWebSettings(raw json.RawMessage) (WebSettings, error) {
 	return settings, nil
 }
 
-// projectWebTightening accepts only search.enabled=false and fetch.enabled=false
-// from a project layer. Anything else is ignored with a diagnostic; project
-// files must not add services, endpoints, credentials or priorities.
+// projectWebTightening keeps search.enabled=false and fetch.enabled=false from
+// a project layer and ignores everything else with a diagnostic, so ignored
+// content never cancels a restriction beside it. Project files must not add
+// services, endpoints, credentials or priorities.
 func projectWebTightening(raw json.RawMessage, path string) (searchOff, fetchOff bool, diagnostic string) {
 	if len(raw) == 0 {
 		return false, false, ""
 	}
-	reject := fmt.Sprintf("Ignored web settings in project %s: project settings may only set web.search.enabled=false or web.fetch.enabled=false", path)
 	var object map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &object); err != nil {
-		return false, false, reject
-	}
+	ignored := json.Unmarshal(raw, &object) != nil
 	for key, value := range object {
 		var section map[string]json.RawMessage
 		if (key != "search" && key != "fetch") || json.Unmarshal(value, &section) != nil {
-			return false, false, reject
+			ignored = true
+			continue
 		}
 		for field, fieldValue := range section {
 			var enabled bool
 			if field != "enabled" || json.Unmarshal(fieldValue, &enabled) != nil || enabled {
-				return false, false, reject
+				ignored = true
+				continue
 			}
 			if key == "search" {
 				searchOff = true
@@ -223,7 +223,10 @@ func projectWebTightening(raw json.RawMessage, path string) (searchOff, fetchOff
 			}
 		}
 	}
-	return searchOff, fetchOff, ""
+	if ignored {
+		diagnostic = fmt.Sprintf("Ignored web settings in project %s: project settings may only set web.search.enabled=false or web.fetch.enabled=false", path)
+	}
+	return searchOff, fetchOff, diagnostic
 }
 
 // Validate checks the file schema independently of credential availability.

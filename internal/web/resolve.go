@@ -68,7 +68,8 @@ type Binding struct {
 	Fallback Candidate
 	// Skipped explains, in priority order, why earlier candidates were not used.
 	Skipped []Diagnostic
-	// Reason explains a BindingNone outcome.
+	// Reason explains a BindingNone outcome, or why a native binding has no
+	// fallback service.
 	Reason string
 }
 
@@ -84,7 +85,8 @@ type Diagnostic struct {
 type ResolveInput struct {
 	Enabled  bool
 	Priority []string
-	// Candidates are keyed by priority entry. Missing entries are configuration errors.
+	// Candidates are keyed by priority entry. A missing service entry is a
+	// configuration error; a missing native entry defaults to NativeCandidate.
 	Candidates map[string]Candidate
 }
 

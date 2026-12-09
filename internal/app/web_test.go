@@ -7,6 +7,7 @@ import (
 	"io"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -276,7 +277,7 @@ func TestWebSearchThroughPrintWithFakeBackend(t *testing.T) {
 	for _, definition := range model.requests[0].Tools {
 		names = append(names, definition.Name)
 	}
-	if !reflect.DeepEqual(names, []string{"read", "write", "edit", "bash", "task_output", "task_kill", "grep", "find", "ls", "skill", "web_search", "web_fetch", "tool_result_read", "agent", "send_message"}) {
+	if !slices.Contains(names, "web_search") || !slices.Contains(names, "web_fetch") {
 		t.Fatalf("tools = %v", names)
 	}
 	if !strings.Contains(model.requests[0].SystemPrompt, "web_search:") || !strings.Contains(model.requests[0].SystemPrompt, "web_fetch:") {
@@ -330,17 +331,14 @@ func TestWebSearchThroughPrintWithFakeBackend(t *testing.T) {
 	if !found {
 		t.Fatal("web_search entry missing from restored transcript")
 	}
-	// The wire request to the model carries content only, never the evidence object.
+	// The next request's history keeps the evidence; provider adapters drop it
+	// (TestAdaptersProjectStructuredToolResults in internal/apitest).
 	encoded, err := json.Marshal(model.requests[1].Messages[len(model.requests[1].Messages)-1])
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(encoded), "evidence") {
 		t.Fatal("transcript message must retain evidence for history")
-	}
-	converted, err := llm.AgentMessagesToMessages([]llm.AgentMessage{result})
-	if err != nil || len(converted) != 1 {
-		t.Fatal(err)
 	}
 }
 

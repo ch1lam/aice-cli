@@ -92,6 +92,15 @@ The Go test job runs them in CI. Run them without starting AICE:
 go test ./internal/cli -run '^TestRootCommandDocumentation' -count=1
 ```
 
+The [Web documentation test](../internal/config/web_documentation_test.go)
+compares the provider defaults table, instance ID pattern and result-count
+bounds in [Web configuration](web.md#configuration) with the code, and the
+config Web tests load that section's JSON example as their fixture:
+
+```sh
+go test ./internal/config -run '^TestWeb|^TestProjectWeb|^TestSaveWeb' -count=1
+```
+
 They cover these facts only. When changing a check, temporarily change a
 covered default, flag or environment name, confirm that the check fails, then
 restore the file and confirm it passes. Do not update prose to conceal a regression.
@@ -150,9 +159,9 @@ clocks and synthetic keys; they never resolve real hostnames, contact Exa or
 read `EXA_API_KEY`. The [httpfetch tests](../internal/web/httpfetch/fetch_test.go)
 answer public-looking hostnames with an in-memory transport while still
 running the URL-shape and IP-literal checks before each request, so blocked
-literals, redirects, `https` downgrade refusal, body limits, standard proxy
-selection (`HTTP_PROXY`/`NO_PROXY`) and single-attempt transport errors are
-covered without network access. TLS hostname verification itself belongs to
+literals, redirects, `https` downgrade refusal, body limits, use of the
+standard proxy selection and single-attempt transport errors are covered
+without network access. TLS hostname verification itself belongs to
 the standard transport. Application tests bind fake search and fetch backends
 through the same factory list as production.
 

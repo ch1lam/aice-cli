@@ -158,6 +158,19 @@ the context window can therefore rebuild with a different output limit.
 Recording the catalog flag in `run_config` would close the gap; it changes the
 record content and is undecided.
 
+### Hosted search keeps `web_search` in the system prompt
+
+[Web](web.md#search-sources-and-priority) states that a model never sees both
+search kinds. A request that enables hosted search drops the local `web_search`
+definition in [`BuildRequest`](../internal/llm/request_build.go), but the
+system prompt is assembled once from the run's tools and recorded in
+`run_config`, so its tool list still names `web_search`. The tool's guidelines
+name no tool and hold for both kinds; the remaining list entry matches the
+hosted tool's name for OpenAI and Claude but not DeepSeek Flash's
+`deepseek_web_search`. Deriving the prompt per request would close the gap; it
+changes what `RebuildRequest` must reproduce and needs request-rebuild
+boundary tests.
+
 ### Foreground bash with a backgrounded child
 
 A foreground `bash` command that leaves a child running, such as

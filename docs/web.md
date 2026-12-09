@@ -74,12 +74,17 @@ are validated strictly; unknown fields are errors.
 ```
 
 - `provider` is `exa` or `deepseek`. `api` and `base_url` may be omitted; the
-  descriptor supplies `exa-rest` and `https://api.exa.ai` for Exa, or
-  `deepseek-search` and `https://api.deepseek.com` for DeepSeek. `base_url`
-  accepts an HTTPS URL with an optional path prefix; requests append `/search`
-  (Exa) or `/v1/tools/search` (DeepSeek). Userinfo, query and fragment
-  are rejected. HTTP is accepted only for loopback development gateways:
-  `localhost` or a loopback IP literal such as `127.0.0.1` or `[::1]`.
+  provider supplies the defaults below. `base_url` accepts an HTTPS URL with an
+  optional path prefix, to which requests append the provider's path. Userinfo,
+  query and fragment are rejected. HTTP is accepted only for loopback
+  development gateways: `localhost` or a loopback IP literal such as
+  `127.0.0.1` or `[::1]`.
+
+  | `provider` | Default `api` | Default `base_url` | Request path |
+  | --- | --- | --- | --- |
+  | `exa` | `exa-rest` | `https://api.exa.ai` | `/search` |
+  | `deepseek` | `deepseek-search` | `https://api.deepseek.com` | `/v1/tools/search` |
+
 - `credential` is exactly one of `{"env": "NAME"}` or
   `{"auth_ref": "web_services.<id>"}`. Keys are never stored in
   `settings.json`. `auth_ref` reads the `web_services` object in
@@ -97,7 +102,7 @@ are validated strictly; unknown fields are errors.
 - `allowed_domains` / `excluded_domains` are bare hostnames and act as the
   upper bound: a model request can only narrow the allow list (label-boundary
   subdomain matching); the exclude list comes only from configuration. Both
-  lists may be set together, in `settings.json` or `/web`. An
+  lists may be set together, in `settings.json` or Settings (`/settings`). An
   empty intersection is a `constraint_conflict` error and nothing is sent
   upstream.
 - `enabled: false` under `search` or `fetch` disables that tool. A missing
@@ -111,7 +116,8 @@ Only user-global settings and interactive changes define services, endpoints,
 credentials and priority. A trusted project's `.aice/settings.json` may
 contain only `web.search.enabled=false` and/or `web.fetch.enabled=false`; any
 other `web` content or a `web_services` object in a project file is ignored
-with a startup diagnostic. `priority` is replaced as a whole array, and each
+with a startup diagnostic, and a restriction beside ignored content still
+applies. `priority` is replaced as a whole array, and each
 service instance is an indivisible unit; layers are never merged field by field.
 
 Saves patch only the touched fields under the settings lock. If a credential
@@ -184,11 +190,8 @@ Supported types are plain text, Markdown, HTML and XHTML. Missing/generic types
 are sniffed; other types fail as `unsupported_content`. Declared charsets are
 converted to UTF-8.
 
-HTML is parsed into a DOM. Scripts, styles, frames, embeds, navigation, asides
-and footers are removed; the `<main>`, `<article>` or `<body>` element is
-selected and the method is reported. Headings, paragraphs, links (resolved
-against the final URL, ignoring `<base>`), lists, code blocks, tables and quotes
-are converted to Markdown or plain text. This is a basic extraction, not a full
+HTML is reduced to its main content and converted to Markdown, with links
+resolved against the final URL. This is a basic extraction, not a full
 readability engine. Extracted text retained as evidence is limited to 32 KiB
 with an explicit truncation flag; the model-facing output is also bounded.
 
@@ -212,28 +215,18 @@ summaries; DeepSeek's model-oriented `summary` passage is an excerpt.
 
 ## Exa adapter
 
-The Exa adapter (`provider: "exa"`, `api: "exa-rest"`) sends exactly one `POST /search` per tool call with `query`, `type`,
-`numResults`, optional `includeDomains`/`excludeDomains`, and
-`contents: {"text": false, "highlights": true}`; it requests no full text,
-summaries or deep-search synthesis. The key travels in `x-api-key`; redirects
-are never followed so the key cannot reach another origin. Success bodies are
-limited to 2 MiB and error bodies to 8 KiB. HTTP status maps to
-`authentication` (401/403), `quota_exceeded` (402), `rate_limited` (429,
-retaining `Retry-After`), `invalid_argument` (400/422) and `unavailable` (5xx);
-any other status is `invalid_response`.
+The Exa adapter (`provider: "exa"`, `api: "exa-rest"`) sends exactly one
+`POST /search` per tool call and requests highlights only: no full text,
+summaries or deep-search synthesis. Redirects are never followed, so the key
+cannot reach another origin. Both search adapters map HTTP status through one
+[shared classifier](../internal/web/service.go): `authentication` (401/403),
+`quota_exceeded` (402), `rate_limited` (429, retaining `Retry-After`),
+`invalid_argument` (400/422) and `unavailable` (408 and 5xx); any other status
+is `invalid_response`.
 Malformed JSON, a missing `results` field or an error envelope with status 200
 are `invalid_response`; an empty array is a successful empty result. Paid
 requests are never retried automatically. Reported `costDollars.total` is
 recorded as an upstream cost in USD; a missing value stays unknown, never zero.
-
-Default tests use local fixtures. A real request requires the `integration`
-tag and explicit opt-in; see [Verification](collaboration.md#web-checks).
-Live Exa, public-page fetch and native `/web` terminal acceptance are not
-recorded.
-Implementation: [binding](../internal/app/web.go),
-[configuration](../internal/config/web.go),
-[Exa](../internal/web/exa/client.go), and
-[fetch](../internal/web/httpfetch/fetch.go).
 
 ## DeepSeek adapter
 
@@ -245,22 +238,19 @@ constraints become query operators: allowed domains join as
 128 characters including these operators, so a longer query fails as
 `invalid_argument` before anything is sent. Each result's `summary` (the
 passage DeepSeek extracts for a model) is the excerpt, falling back to the
-display `snippet`; titles, URLs and `date` become sources. Status mapping
-follows the Exa adapter, with 408 also `unavailable`. DeepSeek bills $0.75 per
-1,000 successful requests (empty results and failures are free); the response
-reports no cost, so the recorded cost stays unknown.
+display `snippet`; titles, URLs and `date` become sources. DeepSeek bills
+$0.75 per 1,000 successful requests (empty results and failures are free); the
+response reports no cost, so the recorded cost stays unknown.
 
-Default tests use local fixtures. The opt-in integration test is
-`AICE_DEEPSEEK_SEARCH_INTEGRATION=1 DEEPSEEK_API_KEY=... go test -tags=integration ./internal/web/deepseek -run TestRealDeepSeekSearch`;
-it passed against the live API on 2026-11-27.
-Implementation: [DeepSeek](../internal/web/deepseek/client.go) and the shared
-[service helpers](../internal/web/service.go).
+Default tests of both adapters use local fixtures; a real request requires the
+`integration` tag and an explicit opt-in, see
+[Verification](collaboration.md#web-checks).
 
 ## Native search
 
-With `native` first, each request whose model declares hosted search and
-accepts the run's policy enables it; otherwise the request keeps the fallback
-service's `web_search`, if any. The decision is made for every request
+When `native` is the first usable entry, each request whose model declares
+hosted search and accepts the run's policy enables it; otherwise the request
+keeps the fallback service's `web_search`, if any. The decision is made for every request
 ([`BuildRequest`](../internal/llm/request_build.go)), so switching model or
 thinking level mid-Session switches between the two. Subagents inherit the
 policy and decide by their own model.
@@ -268,7 +258,7 @@ policy and decide by their own model.
 | Model | Tool | Conditions |
 | --- | --- | --- |
 | OpenAI (Responses) | `web_search` | Allowed domains become `filters.allowed_domains`; excluded domains fall back to the service |
-| Claude API | `web_search_20250305` | Allowed or excluded domains, not both. An organization administrator can disable web search in the Claude Console; requests then fail until `priority` puts a service first |
+| Claude API | `web_search_20250305` | Allowed or excluded domains, not both. An organization administrator can disable web search in the Claude Console; requests then fail until `priority` puts a usable service before `native` |
 | DeepSeek Flash (Responses) | `deepseek_web_search` | Thinking on (the API rejects it beside function tools without thinking); no domain lists |
 | DeepSeek V4 Pro (Anthropic endpoint) | `web_search_20250305` | Thinking on or off; domain lists are unverified, so any domain policy falls back |
 
@@ -281,8 +271,8 @@ and `max_results` do not exist for hosted search.
 Hosted search runs on the provider, outside AICE's [execution
 gate](execution-sessions.md#tool-execution-boundary): there is no Guard check,
 no auto-mode review and no permission rule for it, and `--yolo` is irrelevant.
-That is the trade-off of `native`; put a service first to keep every search
-under the Guard. Providers bill searches separately from tokens (for example
+That is the trade-off of `native`; put a usable service before it to keep
+every search under the Guard. Providers bill searches separately from tokens (for example
 OpenAI and Anthropic $10 per 1,000); AICE's cost estimates do not include
 them.
 

@@ -15,6 +15,7 @@ import (
 	"github.com/ch1lam/aice-cli/internal/api/openairesponses"
 	"github.com/ch1lam/aice-cli/internal/apitest"
 	"github.com/ch1lam/aice-cli/internal/buildinfo"
+	"github.com/ch1lam/aice-cli/internal/evidence"
 	"github.com/ch1lam/aice-cli/internal/llm"
 )
 
@@ -102,12 +103,17 @@ func TestAdaptersSendVersionedClientIdentity(t *testing.T) {
 
 // TestAdaptersProjectStructuredToolResults sends a structured error result
 // that interleaves text and images; content and outcome notes keep their
-// order, the binding stays private, and the source history is unchanged.
+// order, the binding and evidence stay private, and the source history is
+// unchanged.
 func TestAdaptersProjectStructuredToolResults(t *testing.T) {
 	t.Parallel()
 	for _, tc := range adapterCases() {
 		t.Run(string(tc.api), func(t *testing.T) {
 			t.Parallel()
+			source, err := evidence.NewSource("https://evidence.example/page", "private-evidence-title", "")
+			if err != nil {
+				t.Fatal(err)
+			}
 			result := llm.ToolResultMessage{
 				Role: llm.RoleToolResult, ToolCallID: "call-one", ToolName: "inspect", IsError: true,
 				Content: []llm.ContentPart{
@@ -126,6 +132,7 @@ func TestAdaptersProjectStructuredToolResults(t *testing.T) {
 						ToolName: "raw-tool", SchemaFingerprint: "private-schema-fingerprint",
 					},
 				},
+				Evidence: &evidence.Bundle{Sources: []evidence.Source{source}},
 			}
 			messages := []llm.Message{toolCalls(tc.api, "call-one"), result}
 			text := string(requestBody(t, tc, messages))
@@ -143,6 +150,9 @@ func TestAdaptersProjectStructuredToolResults(t *testing.T) {
 			}
 			if strings.Contains(text, "private-connection-fingerprint") || strings.Contains(text, "private-schema-fingerprint") {
 				t.Fatal("binding leaked into provider input")
+			}
+			if strings.Contains(text, "private-evidence-title") || strings.Contains(text, "evidence.example") {
+				t.Fatal("evidence leaked into provider input")
 			}
 			if source := messages[1].(llm.ToolResultMessage); len(source.Content) != 5 || source.Content[2].Text != "between-images" {
 				t.Fatal("source result mutated")

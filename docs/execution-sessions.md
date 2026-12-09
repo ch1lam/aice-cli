@@ -128,8 +128,8 @@ and fetch](web.md#permissions).
 Provider-hosted web search is the one network access that bypasses this gate:
 it is not a tool call but part of the model response, so no Guard check,
 permission rule or auto-mode review sees it, and the classifier never sees its
-queries or results. It is enabled only when `native` comes first in
-`web.search.priority` (the default) and the model supports it; see [native
+queries or results. It is enabled only when `native` is the first usable entry
+in `web.search.priority` (the default) and the model supports it; see [native
 search](web.md#native-search).
 [Computer Use](desktop.md) is the ordinary MCP service `user:cua`; its tools
 use the same identity-bound MCP Guard and ask like any other service's.
