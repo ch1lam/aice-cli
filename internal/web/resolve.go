@@ -68,7 +68,8 @@ type Binding struct {
 	Fallback Candidate
 	// Skipped explains, in priority order, why earlier candidates were not used.
 	Skipped []Diagnostic
-	// Reason explains a BindingNone outcome.
+	// Reason explains a BindingNone outcome, or why a native binding has no
+	// fallback service.
 	Reason string
 }
 

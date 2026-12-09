@@ -13,8 +13,9 @@ import (
 )
 
 // webIntro is shown at the top of /web prompts.
-const webIntro = "Web search sends queries to the configured service; web_fetch reaches public sites through the standard proxy environment. " +
-	"Enabled web tools use the existing network policy. Manual configuration lives under \"web\" in the global settings file."
+const webIntro = "Web search uses the first usable entry in web.search.priority: native searches on the model's provider for models that support it, " +
+	"outside AICE's permission checks; a service answers the web_search tool. web_fetch reaches public sites through the standard proxy environment, " +
+	"and both web tools use the existing network policy. Manual configuration lives under \"web\" in the global settings file."
 
 func (s *interactiveSession) webMenu() *interaction.CommandMenu {
 	settings := s.settingsSnapshot().configuration.Web

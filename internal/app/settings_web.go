@@ -276,7 +276,8 @@ func (s *interactiveSession) applyWebRequest(ctx context.Context, request intera
 }
 
 // serviceSearchType is the effective "type" option of an instance, or the
-// provider's first choice when unset or invalid.
+// provider's first choice when its options set none. An unsupported value is
+// returned as is; the row description shows its validation error.
 func serviceSearchType(options json.RawMessage, provider webProvider) string {
 	var decoded struct {
 		Type string `json:"type"`

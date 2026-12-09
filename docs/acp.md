@@ -37,7 +37,7 @@ configuration and its Guard permissions ([MCP](mcp.md)).
 | prompt text, `resource_link`, `image` | `RunInput` prompt text, explicit file references for `file://` links (other links stay text), images |
 | `session/cancel` | Cancels the running Agent run; stop reason `cancelled` |
 | `agent_message_chunk` / `agent_thought_chunk` | Streamed assistant text and thinking deltas |
-| `tool_call` | Tool start: `kind` and `locations` from the Guard's action extraction, `rawInput` the call's actual arguments; a bash call's title keeps the command and its `description` is text content until the tool end replaces it |
+| `tool_call` | Tool start: `kind` and `locations` from the Guard's action extraction, `rawInput` the call's actual arguments; a bash call's title keeps the command and its `description` is text content until the tool end replaces it. A provider-hosted search step arrives already finished: its `tool_call` is followed at once by its `tool_call_update`, with kind `fetch` and no locations, since it never passes the Guard |
 | `tool_call_update` | Tool end: `completed` or `failed`, `kind` and `locations` from the actions recorded on the result, output text, unified diff text for edits |
 | `usage_update` | After each assistant message: context occupancy and the Session's cumulative cost, as of the prompt's start plus this turn's main-agent responses; subagent costs reported in the turn join at the next prompt |
 | `session_info_update` | `title` of the current Session once its generated title is saved, after the first completed prompt of an untitled Session ([Sessions](execution-sessions.md#sessions)); sent asynchronously, possibly after the prompt response |

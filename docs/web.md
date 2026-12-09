@@ -248,9 +248,9 @@ Default tests of both adapters use local fixtures; a real request requires the
 
 ## Native search
 
-With `native` first, each request whose model declares hosted search and
-accepts the run's policy enables it; otherwise the request keeps the fallback
-service's `web_search`, if any. The decision is made for every request
+When `native` is the first usable entry, each request whose model declares
+hosted search and accepts the run's policy enables it; otherwise the request
+keeps the fallback service's `web_search`, if any. The decision is made for every request
 ([`BuildRequest`](../internal/llm/request_build.go)), so switching model or
 thinking level mid-Session switches between the two. Subagents inherit the
 policy and decide by their own model.
@@ -258,7 +258,7 @@ policy and decide by their own model.
 | Model | Tool | Conditions |
 | --- | --- | --- |
 | OpenAI (Responses) | `web_search` | Allowed domains become `filters.allowed_domains`; excluded domains fall back to the service |
-| Claude API | `web_search_20250305` | Allowed or excluded domains, not both. An organization administrator can disable web search in the Claude Console; requests then fail until `priority` puts a service first |
+| Claude API | `web_search_20250305` | Allowed or excluded domains, not both. An organization administrator can disable web search in the Claude Console; requests then fail until `priority` puts a usable service before `native` |
 | DeepSeek Flash (Responses) | `deepseek_web_search` | Thinking on (the API rejects it beside function tools without thinking); no domain lists |
 | DeepSeek V4 Pro (Anthropic endpoint) | `web_search_20250305` | Thinking on or off; domain lists are unverified, so any domain policy falls back |
 
@@ -271,8 +271,8 @@ and `max_results` do not exist for hosted search.
 Hosted search runs on the provider, outside AICE's [execution
 gate](execution-sessions.md#tool-execution-boundary): there is no Guard check,
 no auto-mode review and no permission rule for it, and `--yolo` is irrelevant.
-That is the trade-off of `native`; put a service first to keep every search
-under the Guard. Providers bill searches separately from tokens (for example
+That is the trade-off of `native`; put a usable service before it to keep
+every search under the Guard. Providers bill searches separately from tokens (for example
 OpenAI and Anthropic $10 per 1,000); AICE's cost estimates do not include
 them.
 
