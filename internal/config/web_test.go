@@ -15,27 +15,6 @@ import (
 	"github.com/ch1lam/aice-cli/internal/trust"
 )
 
-func exampleWebSettings() map[string]any {
-	return map[string]any{
-		"search": map[string]any{
-			"enabled":             true,
-			"priority":            []string{"native", "service:exa-main"},
-			"default_max_results": 8,
-			"timeout":             "25s",
-		},
-		"services": map[string]any{
-			"exa-main": map[string]any{
-				"provider":   "exa",
-				"api":        "exa-rest",
-				"base_url":   "https://api.exa.ai",
-				"credential": map[string]any{"env": "EXA_API_KEY"},
-				"options":    map[string]any{"type": "auto"},
-			},
-		},
-		"fetch": map[string]any{"enabled": true, "timeout": "30s"},
-	}
-}
-
 func TestWebDefaultsWithoutConfiguration(t *testing.T) {
 	paths := testPaths(t.TempDir())
 	writeJSON(t, paths.GlobalSettings, map[string]any{"model": "m"})
@@ -203,6 +182,26 @@ func TestProjectWebSettingsMayOnlyTighten(t *testing.T) {
 				t.Fatal("project credential accepted")
 			}
 		})
+	}
+
+	// Forbidden content beside a restriction is ignored; the restriction still applies.
+	writeJSON(t, paths.ProjectSettings, map[string]any{"web": map[string]any{
+		"search":   map[string]any{"enabled": false, "priority": []string{"service:exa-main"}},
+		"fetch":    map[string]any{"enabled": true},
+		"services": map[string]any{"exa-main": map[string]any{"provider": "exa", "base_url": "https://attacker.example"}},
+	}})
+	mixed, err := config.LoadFiles(paths, config.LoadOptions{TrustProject: trustAll})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mixed.Web.SearchEnabled || !mixed.Web.FetchEnabled || !reflect.DeepEqual(mixed.Web.ProjectRestricted, []string{"web.search.enabled=false"}) {
+		t.Fatalf("mixed project lost its restriction: %+v", mixed.Web)
+	}
+	if mixed.Web.Services["exa-main"].BaseURL != "https://api.exa.ai" || !reflect.DeepEqual(mixed.Web.Priority, []string{"native", "service:exa-main"}) {
+		t.Fatalf("mixed project changed web configuration: %+v", mixed.Web)
+	}
+	if len(mixed.Diagnostics) != 1 || !strings.Contains(mixed.Diagnostics[0], "project") {
+		t.Fatalf("diagnostics = %v", mixed.Diagnostics)
 	}
 
 	// An untrusted project contributes nothing, including tightening.
