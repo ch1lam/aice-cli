@@ -27,6 +27,38 @@ Preserve these properties because they make failures and changes traceable:
 - **Requirement-led extension:** a product need justifies new machinery; a
   possible future feature does not justify building it today.
 
+The maintainer of a codebase, including this one, is increasingly a model
+that changes code cheaply but sees a bounded context and keeps no memory
+between Sessions, while people set direction and spot-check. Maintainability
+means that such a maintainer can make a local change safely, and that this
+still holds after many successive changes. Code, tests, documents and comments
+are all claims about the system; they decay unless something verifies them
+again. The scarce resource is the cost of verifying a change, not of making
+it, so these properties also hold:
+
+- **Executable truth:** a fact that code can check is checked by code, not
+  kept in sync by hand. Prose keeps what code cannot show: intent and
+  trade-offs, contracts, and assumptions about external conditions with what
+  would invalidate them. Text that only restates code is deleted; added text
+  earns its place.
+- **Change-scoped verification:** a change corrects the text it makes false,
+  in documents, comments, user-facing strings and test descriptions, in the
+  same change. Drift follows changes across documents, so routine checks are
+  scoped to what a change touches; whole-project audits are for milestones.
+- **Evidence over procedure:** a gate checks the evidence a change leaves
+  (tests, checks, the claims it changed and why), not the steps that produced
+  it. A model judgment is calibrated against cases with known answers before
+  it gates anything, and again when the model changes.
+- **Project state in the repository:** decisions, contracts and known
+  discrepancies that must outlive a Session live in the project's files, where
+  people, models and other tools read the same facts. Integrations along the
+  software lifecycle connect through MCP or ACP rather than a private store or
+  service.
+- **Work that compounds:** prefer mechanisms that more capable models make
+  more valuable (verification, evidence, recorded decisions) over mechanisms
+  that compensate for a current model weakness. A compensating mechanism
+  states the weakness it assumes so a later model can be tested without it.
+
 These principles guide tradeoffs, not a frozen directory layout. Use the
 [maintenance procedure](maintenance.md#resolving-discrepancies) when the intended
 boundary and implementation disagree.
@@ -230,7 +262,11 @@ is enabled per request for catalog models that declare it and runs outside the
 Guard; Exa and DeepSeek are the search service adapters, and there is no
 execution-error failover. See [Web](web.md).
 
-A concrete requirement must justify extensions to Loop semantics, message/Session
+Before adding a capability, ask three questions. Would a more capable model
+make it more valuable or redundant? Does it reduce drift between intent,
+code, tests, documents and external conditions, or only produce more code?
+Must AICE own its state and verification, or can it connect through MCP or
+ACP? A concrete requirement must justify extensions to Loop semantics, message/Session
 types, permissions or state ownership. Use existing boundaries first. Plan mode
 would need Guard enforcement; memory would need retention and retrieval rules.
 No additional framework, plugin bus, public SDK, GUI/Web frontend, RPC layer,

@@ -87,6 +87,10 @@ and routes; README files may summarize product behavior and link to details.
   never sees tool output and never resolves denials or human-only rules. Trust controls project
   configuration and instruction loading, not host isolation. Check documented deviations before
   extending these paths. [Execution boundary](docs/execution-sessions.md#tool-execution-boundary)
+- **Correct what a change makes false.** Search docs, comments, user-facing
+  strings and test descriptions for text about the changed behavior and fix it
+  in the same change; check new text against the code; prefer an executable
+  check to a hand-kept copy. [Documentation upkeep](docs/maintenance.md#documentation-upkeep)
 - **Extend only for a concrete need.** Use the existing boundaries; review any
   change to Loop control flow, message/Session types, permission scope, or state
   ownership. [Extension constraints](docs/architecture.md#planned-extensions-and-restraint)

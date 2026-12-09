@@ -124,8 +124,11 @@ and [Project Trust](./docs/project-trust.md) before working with sensitive proje
 
 ## Roadmap
 
-The next priorities are authentication and connection management, reliable
-everyday use, code quality evaluation and maintenance workflows. Later
+The next priorities are keeping a project's intent, code, tests and
+documentation consistent as it changes, through change-time checks, milestone
+audits and calibrated judgments, followed by authentication and connection
+management, reliable everyday use, code quality evaluation and maintenance
+workflows. Later
 directions include a shared runtime across interfaces, MCP specification
 alignment, a cloud agent bot and harness self-improvement.
 See the [Roadmap](./ROADMAP.md) for current foundations, priorities and future work.
