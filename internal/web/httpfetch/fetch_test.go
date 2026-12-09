@@ -8,7 +8,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/url"
 	"reflect"
 	"strings"
 	"sync/atomic"
@@ -17,7 +16,6 @@ import (
 
 	"github.com/ch1lam/aice-cli/internal/evidence"
 	"github.com/ch1lam/aice-cli/internal/web"
-	"golang.org/x/net/http/httpproxy"
 )
 
 // roundTripFunc is a fake HTTP transport. Tests answer public-looking
@@ -428,43 +426,15 @@ func TestFetchHTTPSDowngradeRefused(t *testing.T) {
 }
 
 func TestFetchDefaultTransportFollowsProxyEnvironment(t *testing.T) {
-	// net/http caches ProxyFromEnvironment after its first use in the
-	// process, so env-sensitive assertions go through
-	// golang.org/x/net/http/httpproxy, which implements the same standard
-	// selection without the cache. The transport itself must wire the
-	// standard function instead of custom logic.
+	// The standard proxy selection (HTTP_PROXY, HTTPS_PROXY, NO_PROXY and
+	// lowercase forms) is net/http's; it caches the environment after its first
+	// use in the process, so this pins the wiring instead of the variables.
 	transport := defaultTransport(DefaultTimeout, nil)
 	if transport.Proxy == nil {
 		t.Fatal("default transport has no proxy function")
 	}
 	if reflect.ValueOf(transport.Proxy).Pointer() != reflect.ValueOf(http.ProxyFromEnvironment).Pointer() {
 		t.Fatal("default transport must use http.ProxyFromEnvironment, not custom proxy logic")
-	}
-	proxyURL, err := url.Parse("http://proxy.test:8080")
-	if err != nil {
-		t.Fatal(err)
-	}
-	request, err := http.NewRequest(http.MethodGet, "http://example.test/", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("HTTP_PROXY", proxyURL.String())
-	t.Setenv("http_proxy", proxyURL.String())
-	t.Setenv("HTTPS_PROXY", proxyURL.String())
-	t.Setenv("https_proxy", proxyURL.String())
-	t.Setenv("ALL_PROXY", "")
-	t.Setenv("all_proxy", "")
-	t.Setenv("NO_PROXY", "")
-	t.Setenv("no_proxy", "")
-	got, err := httpproxy.FromEnvironment().ProxyFunc()(request.URL)
-	if err != nil || got == nil || got.String() != proxyURL.String() {
-		t.Fatalf("proxy = %v, %v, want %s", got, err, proxyURL)
-	}
-	t.Setenv("NO_PROXY", "example.test")
-	t.Setenv("no_proxy", "example.test")
-	got, err = httpproxy.FromEnvironment().ProxyFunc()(request.URL)
-	if err != nil || got != nil {
-		t.Fatalf("NO_PROXY bypass = %v, %v, want nil", got, err)
 	}
 }
 

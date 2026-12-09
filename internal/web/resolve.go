@@ -84,7 +84,8 @@ type Diagnostic struct {
 type ResolveInput struct {
 	Enabled  bool
 	Priority []string
-	// Candidates are keyed by priority entry. Missing entries are configuration errors.
+	// Candidates are keyed by priority entry. A missing service entry is a
+	// configuration error; a missing native entry defaults to NativeCandidate.
 	Candidates map[string]Candidate
 }
 

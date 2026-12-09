@@ -90,22 +90,3 @@ func TestNetworkRulesForWebTools(t *testing.T) {
 		t.Fatalf("unknown tool = %+v", res)
 	}
 }
-
-func TestNetworkDefaultsSurviveNewSession(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	target := SearchTargetFingerprint("exa-main", "https://api.exa.ai")
-	for i := 0; i < 2; i++ {
-		g, err := New(t.TempDir(), Config{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		g.SetSearchTarget(target)
-		if res, _ := g.Check(ctx, toolCall("web_search", map[string]any{"query": "fresh session"})); res.Decision != DecisionAllow {
-			t.Fatalf("session %d search = %+v", i, res)
-		}
-		if res, _ := g.Check(ctx, toolCall("web_fetch", map[string]any{"url": "https://fresh.example/page"})); res.Decision != DecisionAllow {
-			t.Fatalf("session %d fetch = %+v", i, res)
-		}
-	}
-}

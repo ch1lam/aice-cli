@@ -368,7 +368,7 @@ func (s *interactiveSession) webAppendSource(ctx context.Context, ui *interactio
 	current := s.settingsSnapshot().configuration.Web
 	var options []interaction.CommandOption
 	if !slices.Contains(current.Priority, web.PriorityNative) {
-		options = append(options, interaction.CommandOption{Label: web.PriorityNative, Description: "model-native search (not implemented in this version)", Arguments: web.PriorityNative})
+		options = append(options, interaction.CommandOption{Label: web.PriorityNative, Description: web.NativeCandidate().Detail, Arguments: web.PriorityNative})
 	}
 	for _, id := range current.ServiceIDs() {
 		if entry := web.ServiceEntry(id); !slices.Contains(current.Priority, entry) {
