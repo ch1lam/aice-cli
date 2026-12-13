@@ -26,7 +26,7 @@ reachability. Rules:
 | --- | --- |
 | Default (no `web` object) | `priority` is `["native"]`; models with hosted search use it, other models get no search tool |
 | `["native", "service:exa-main"]`, Exa ready | Hosted search where the model supports it, Exa's `web_search` otherwise |
-| `["service:exa-main", "native"]` | Exa is used for every model; hosted search is never enabled |
+| `["service:exa-main", "native"]`, Exa ready | Exa is used for every model; hosted search is not enabled |
 | `[]` | No search source is allowed; `web_search` is not registered |
 | Invalid file schema or priority referencing an unknown instance | Configuration loading fails with the offending key |
 | Resolver reaches an unknown provider/API or invalid provider options | Search is unavailable; no later service is chosen |
@@ -102,9 +102,10 @@ are validated strictly; unknown fields are errors.
 - `allowed_domains` / `excluded_domains` are bare hostnames and act as the
   upper bound: a model request can only narrow the allow list (label-boundary
   subdomain matching); the exclude list comes only from configuration. Both
-  lists may be set together, in `settings.json` or Settings (`/settings`). An
-  empty intersection is a `constraint_conflict` error and nothing is sent
-  upstream.
+  lists may be set together, in `settings.json` or Settings (`/settings`); a
+  domain in both is not rejected, and the service receives both lists. When a
+  model request's allow list shares no domain with the configured one, the call
+  fails with `constraint_conflict` and nothing is sent upstream.
 - `enabled: false` under `search` or `fetch` disables that tool. A missing
   `priority` uses the default; an explicit `[]` allows no source.
 - Setting `EXA_API_KEY` or `DEEPSEEK_API_KEY` in the environment does nothing
@@ -155,9 +156,10 @@ The application closes superseded and exiting backends. See
 ## Permissions
 
 Enabled web tools access the network without a web-specific confirmation in
-interactive and Print mode. Search requires an application-bound service; fetch
-requires a valid URL. In auto mode (the default) the action classifier reviews
-every `web_search` and `web_fetch` call and may block it; see
+interactive and Print mode. The `web_search` tool requires an application-bound
+service; fetch requires a valid URL. Provider-hosted search runs outside these
+checks ([Native search](#native-search)). In auto mode (the default) the action
+classifier reviews every `web_search` and `web_fetch` tool call and may block it; see
 [auto mode](execution-sessions.md#auto-mode). Invalid targets still fail and `--yolo` never lifts a deny. Disabling
 either tool unregisters it. Project Trust does not grant or revoke Web access;
 `/btw`, compaction and `/init` are tool-free.

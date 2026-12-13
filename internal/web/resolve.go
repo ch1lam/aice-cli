@@ -55,7 +55,8 @@ type Candidate struct {
 	EndpointOrigin string
 	// Availability is the caller-computed static state.
 	Availability Availability
-	// Detail explains a non-ready state in one line.
+	// Detail explains a non-ready state in one line; the native candidate
+	// always carries a one-line description.
 	Detail string
 }
 

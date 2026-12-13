@@ -297,9 +297,11 @@ type AssistantDisplay struct {
 // ToolDisplay is one tool execution shown by a frontend. Detail is the raw
 // tool input already extracted for display by the application bridge. Content
 // is write input; HasContent distinguishes an empty file from absent input.
-// Arguments are the complete call arguments, set on tool start. Kind and
-// Locations come from the Guard's normalized actions: on start from the
-// call, on end from the actions recorded with the result.
+// Arguments are the complete call arguments, set on tool start. For a tool
+// call, Kind and Locations come from the Guard's normalized actions: on start
+// from the call, on end from the actions recorded with the result. A
+// provider-run step (EventProviderTool) passed no Guard; it has Kind fetch and
+// no Locations.
 type ToolDisplay struct {
 	Output     ToolOutputDisplay
 	Diff       DiffDisplay
@@ -312,8 +314,9 @@ type ToolDisplay struct {
 	ID     string
 	Name   string
 	Detail string
-	// Description is a bash call's stated reason for its command, Detail.
-	// It is agent text; the command stays visible beside it.
+	// Description is a bash call's stated reason for its command, Detail,
+	// as agent text with the command visible beside it; a provider-run step
+	// carries a fixed label instead.
 	Description string
 	Failed      bool
 	Content     string

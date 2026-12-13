@@ -76,8 +76,9 @@ func (r *PartRegistry) Snapshot() []llm.ContentPart {
 	return result
 }
 
-// PartState accumulates one streamed content part: text, thinking, or a tool
-// call whose arguments arrive as string deltas.
+// PartState accumulates one streamed content part: text, thinking, a tool
+// call whose arguments arrive as string deltas, or a provider-run web search
+// step.
 type PartState struct {
 	Type      llm.ContentType
 	Index     int

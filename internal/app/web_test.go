@@ -408,15 +408,15 @@ func TestWebToolsDefaultAllowWithoutApproval(t *testing.T) {
 		t.Fatalf("disabled fetch = %+v (fetch calls %d)", result, fetch.calls.Load())
 	}
 
-	// Without a bound search source the schema is absent and a call denies
-	// without contacting any backend.
+	// A native-only priority has no fallback service, so the local web_search
+	// schema is absent and a call denies without contacting any backend.
 	model, err = runWebPrint(t, readyWebConfig("native"), backends, llm.ToolCall{ID: "call-1", Name: "web_search", Arguments: json.RawMessage(`{"query":"x"}`)}, false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, definition := range model.requests[0].Tools {
 		if definition.Name == "web_search" {
-			t.Fatal("web_search registered without a source")
+			t.Fatal("web_search registered without a fallback service")
 		}
 	}
 	result = lastToolResult(t, model)
