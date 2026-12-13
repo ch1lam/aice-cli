@@ -259,7 +259,7 @@ def main(argv: list[str]) -> int:
     stamp = time.strftime("%Y%m%d-%H%M%S")
     out = args.out / stamp
     out.mkdir(parents=True)
-    model = {k: os.environ.get(k, "") for k in ("AICE_PROVIDER", "AICE_MODEL", "AICE_THINKING")}
+    model = {k: os.environ.get(k, "") for k in ("AICE_PROVIDER", "AICE_MODEL", "AICE_THINKING", "AICE_SUBAGENT_THINKING")}
     results = []
     for case in cases:
         for run in range(1, args.runs + 1):

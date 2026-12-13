@@ -198,7 +198,8 @@ reply's last `json` block:
 ```sh
 go build -o /tmp/aice ./cmd/aice
 AICE_CHANGE_CHECK_EVAL=1 AICE_PROVIDER=opencode-go AICE_MODEL=deepseek-v4.1-flash \
-  AICE_THINKING=high python3 -m evals.change_check.run --aice /tmp/aice
+  AICE_THINKING=high AICE_SUBAGENT_THINKING=high \
+  python3 -m evals.change_check.run --aice /tmp/aice
 ```
 
 A finding counts for an entry when its path is listed and its quote matches the
@@ -212,6 +213,9 @@ listed as unlabeled for a person to label; add confirmed ones to `expect` and
 rejected ones to `reject`. `--runs` (default 3), `--filter` and `--timeout`
 adjust the run. Configuration comes from the user's settings and the
 environment; `--approve` also loads the replayed commit's project instructions.
+The subagent does most of the search, so set `AICE_SUBAGENT_THINKING` as well:
+a `subagent_thinking` in the user's settings otherwise applies. `report.json`
+records the four model variables.
 
 ## Trajectory fidelity
 
