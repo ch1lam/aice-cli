@@ -177,6 +177,42 @@ the environment in an empty home. `AICE_REPLAY_RUNS` (default 3),
 written to `evals/replay/results/`. Cases keep only identifiers and rules:
 benchmark Sessions stay in the ignored `jobs` directory and are not committed.
 
+## Change-check cases
+
+[`evals/change_check`](../evals/change_check) measures the built-in
+`check-change` Skill on commits of this repository with known stale or wrong
+text. Each line of `cases.jsonl` names a commit and what it made false:
+
+```json
+{"id": "web-domain-lists-surface", "commit": "f673f2c", "note": "...", "expect": [{"paths": ["docs/web.md"], "pattern": "settings\\.json` or `/web`", "kind": "written_wrong"}]}
+```
+
+`expect` entries take `paths` (any one may hold the text), a regular expression
+`pattern` over the text, `kind` (`written_wrong` or `left_stale`) and optional
+`minor`; optional `reject` entries mark text a person ruled is not a finding.
+The runner rebuilds the commit's parent in a temporary repository with the
+change uncommitted, so the model sees neither the fix nor later history, runs
+`aice --print --output-format json --approve` and reads the findings from the
+reply's last `json` block:
+
+```sh
+go build -o /tmp/aice ./cmd/aice
+AICE_CHANGE_CHECK_EVAL=1 AICE_PROVIDER=opencode-go AICE_MODEL=deepseek-v4.1-flash \
+  AICE_THINKING=high python3 -m evals.change_check.run --aice /tmp/aice
+```
+
+A finding counts for an entry when its path is listed and its quote matches the
+pattern; a finding whose quote matches no entry counts when its location is
+a line of the text. `report.json` in `evals/change_check/results/` gives
+recall over non-minor entries, precision over findings that match an entry or a
+`reject`, and total tokens including subagents. A run that ends in an error or
+gives no finding list is listed under `failed` and left out of the scores;
+rerun it with `--filter`. Findings that match neither are
+listed as unlabeled for a person to label; add confirmed ones to `expect` and
+rejected ones to `reject`. `--runs` (default 3), `--filter` and `--timeout`
+adjust the run. Configuration comes from the user's settings and the
+environment; `--approve` also loads the replayed commit's project instructions.
+
 ## Trajectory fidelity
 
 Harbor derives ATIF from ACP updates: `function_name` is the ACP tool `kind`,

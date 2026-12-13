@@ -141,12 +141,13 @@ Run the long-task subset with:
 go test ./internal/app -run '200ModelRounds|CompactionFailureBoundaries' -v
 ```
 
-The [maintenance tasks](evaluation.md#maintenance-tasks) have their own
-offline self-checks outside the root Go suite; CI runs them with the Harbor
-comparison tests:
+The [maintenance tasks](evaluation.md#maintenance-tasks) and the
+[change-check runner](evaluation.md#change-check-cases) have offline
+self-checks outside the root Go suite; CI runs them with the Harbor comparison
+tests:
 
 ```sh
-python3 -m unittest evals.harbor.test_compare evals.tasks.test_tasks
+python3 -m unittest evals.harbor.test_compare evals.tasks.test_tasks evals.change_check.test_run
 ```
 
 Scripted models prove harness behavior; references and seeds prove task and fault detection; actual model

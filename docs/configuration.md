@@ -753,6 +753,11 @@ AICE loads skills from three sources when preparing the process's run environmen
 2. **user** — `~/.agents/skills/<name>/SKILL.md`
 3. **project** — `<workspace>/.agents/skills/<name>/SKILL.md`
 
+The builtin skills are `create-skill`, guidance for writing a skill, and
+`check-change`, which finds documentation, comments, user-facing strings and
+test descriptions that a change made false, each with code evidence
+([Documentation upkeep](maintenance.md#documentation-upkeep)).
+
 When two skills share a name, project wins over user over builtin. `/skills`
 lists the process startup catalog; grouping indicates the source, not a
 separate permission scope. Settings → Project & Trust → Skills shows the same startup

@@ -6,3 +6,5 @@
 /jobs/
 __pycache__/
 !/evals/replay/cases.jsonl
+/evals/change_check/results/
+!/evals/change_check/cases.jsonl

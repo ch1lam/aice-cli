@@ -140,7 +140,10 @@ and correct that text in the same change. Check new text against the code it
 describes before committing it; a change can also write wrong text itself.
 Prefer a [documentation check](collaboration.md#documentation-checks) to a
 second hand-maintained copy of a value, and delete text that only restates
-code.
+code. The built-in `check-change` Skill does this search for a diff, commit or
+branch with an independent read-only subagent and reports each finding with
+code evidence; its accuracy is measured by the
+[change-check cases](evaluation.md#change-check-cases).
 
 State the actor explicitly, put a condition before its action, and give each
 instruction one main operation. Use Process, Session and Agent run consistently;

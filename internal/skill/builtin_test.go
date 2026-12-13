@@ -2,12 +2,13 @@ package skill
 
 import (
 	"io/fs"
+	"os"
 	"strings"
 	"testing"
 	"testing/fstest"
 )
 
-func TestBuiltinContainsCreateSkill(t *testing.T) {
+func TestBuiltinSkillsAreValidAndDocumented(t *testing.T) {
 	t.Parallel()
 
 	skills, diags, err := Builtin()
@@ -17,33 +18,23 @@ func TestBuiltinContainsCreateSkill(t *testing.T) {
 	if len(diags) != 0 {
 		t.Fatalf("Builtin() diags = %#v, want none", diags)
 	}
-	if len(skills) < 1 {
+	if len(skills) == 0 {
 		t.Fatal("Builtin() returned no skills")
 	}
-
-	var create Skill
-	found := false
+	doc, err := os.ReadFile("../../docs/configuration.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, section, _ := strings.Cut(string(doc), "The builtin skills are ")
+	section, _, _ = strings.Cut(section, "\n\n")
 	for _, item := range skills {
-		if item.Name == "create-skill" {
-			create = item
-			found = true
-			break
+		if item.Source != SourceBuiltin || item.Dir != "" || item.Description == "" || item.Body == "" {
+			t.Errorf("builtin %q = source %q, dir %q, description %d bytes, body %d bytes",
+				item.Name, item.Source, item.Dir, len(item.Description), len(item.Body))
 		}
-	}
-	if !found {
-		t.Fatalf("Builtin() missing create-skill: %#v", skills)
-	}
-	if create.Source != SourceBuiltin {
-		t.Errorf("Source = %q, want %q", create.Source, SourceBuiltin)
-	}
-	if create.Dir != "" {
-		t.Errorf("Dir = %q, want empty", create.Dir)
-	}
-	if create.Description == "" {
-		t.Fatal("create-skill description is empty")
-	}
-	if create.Body == "" {
-		t.Fatal("create-skill body is empty")
+		if !strings.Contains(section, "`"+item.Name+"`") {
+			t.Errorf("docs/configuration.md builtin skills paragraph does not name %q", item.Name)
+		}
 	}
 }
 
