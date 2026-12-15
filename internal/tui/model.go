@@ -85,7 +85,7 @@ type transcriptEntry struct {
 	toolID              string
 	toolName            string
 	toolDetail          string
-	toolDescription     string // bash: the agent's stated reason, shown folded
+	toolDescription     string // bash: the agent's stated reason, shown folded; provider steps: a fixed label
 	toolState           toolState
 	toolTruncation      interaction.TruncationDisplay
 	toolDiff            interaction.DiffDisplay

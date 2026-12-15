@@ -70,6 +70,15 @@ func (m model) toolHeaderStyled(entry transcriptEntry, hovered bool) string {
 		}
 		heading += tagStyle.Render(tag)
 	}
+	// Only a provider-run step carries a description outside bash; its fixed
+	// label marks a step that passed no Guard.
+	if entry.toolName != "bash" && entry.toolDescription != "" {
+		labelStyle := mutedStyle
+		if hovered {
+			labelStyle = transcriptHoverStyle
+		}
+		heading += labelStyle.Render("  " + entry.toolDescription)
+	}
 	if entry.toolState == toolPreparing {
 		previewStyle := mutedStyle
 		if hovered {

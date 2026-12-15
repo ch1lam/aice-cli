@@ -232,3 +232,16 @@ func TestToolLineCountUsesBoundedSource(t *testing.T) {
 		t.Fatal("preview duplicated the title count or removed the Copy row")
 	}
 }
+
+func TestProviderToolHeaderShowsItsLabel(t *testing.T) {
+	t.Parallel()
+	m := newModel(make(chan runRequest, 1), make(chan struct{}))
+	m = updateModel(t, m, tea.WindowSizeMsg{Width: 100, Height: 24})
+	m.applyAgentEvent(interaction.Event{Kind: interaction.EventProviderTool, Tool: interaction.ToolDisplay{
+		ID: "search-1", Name: "web_search", Detail: "go release notes", Description: "run by the model provider", Kind: interaction.ToolKindFetch,
+	}})
+	entry := m.entries[len(m.entries)-1]
+	if header := ansi.Strip(m.toolHeaderView(entry)); !strings.Contains(header, "go release notes") || !strings.HasSuffix(header, "run by the model provider") {
+		t.Fatalf("provider step header = %q", header)
+	}
+}

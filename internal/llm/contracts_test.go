@@ -1079,3 +1079,30 @@ func TestClampThinkingLevel(t *testing.T) {
 		})
 	}
 }
+
+func TestModelCloneSharesNoMutableState(t *testing.T) {
+	t.Parallel()
+
+	original := llm.Model{
+		ThinkingLevelMap: llm.ThinkingLevelsMap(llm.ThinkingLevelHigh),
+		InputModalities:  []llm.InputModality{llm.InputModalityText},
+		WebSearch:        &llm.WebSearchSupport{Tool: llm.WebSearchTool("tool"), AllowedDomains: true},
+	}
+	cloned := original.Clone()
+	*cloned.ThinkingLevelMap[llm.ThinkingLevelHigh] = "changed"
+	cloned.InputModalities[0] = llm.InputModalityImage
+	cloned.WebSearch.AllowedDomains = false
+
+	if value, _ := original.ThinkingLevelMap.WireValue(llm.ThinkingLevelHigh); value != "high" {
+		t.Error("ThinkingLevelMap is shared")
+	}
+	if original.InputModalities[0] != llm.InputModalityText {
+		t.Error("InputModalities is shared")
+	}
+	if !original.WebSearch.AllowedDomains {
+		t.Error("WebSearch is shared")
+	}
+	if (llm.Model{}).Clone().WebSearch != nil {
+		t.Error("Clone of a model without hosted search set WebSearch")
+	}
+}

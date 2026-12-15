@@ -417,6 +417,18 @@ type Model struct {
 	Pricing         Pricing           `json:"pricing"`
 }
 
+// Clone deep-copies every mutable field so a copy cannot alias the source's
+// model state.
+func (m Model) Clone() Model {
+	m.ThinkingLevelMap = m.ThinkingLevelMap.Clone()
+	m.InputModalities = slices.Clone(m.InputModalities)
+	if m.WebSearch != nil {
+		support := *m.WebSearch
+		m.WebSearch = &support
+	}
+	return m
+}
+
 // Cost contains normalized request cost amounts in US dollars.
 type Cost struct {
 	Input      float64 `json:"input"`
@@ -1139,7 +1151,8 @@ type ToolCallDelta struct {
 // Event is one tagged provider-neutral item emitted by a model stream.
 // ContentIndex associates content events with their position in the assistant
 // message. Content is populated on content-end events when an adapter needs to
-// preserve opaque state such as a thinking signature. ToolCall is populated
+// preserve opaque state such as a thinking signature, and on web search events
+// with the completed search step. ToolCall is populated
 // only when a complete call has been assembled.
 type Event struct {
 	Type          EventType         `json:"type"`

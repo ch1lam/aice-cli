@@ -1014,7 +1014,7 @@ func (s *interactiveSession) settingsSnapshot() interactiveSettings {
 		modelErr:      s.modelErr,
 		loop:          s.loop,
 		configuration: s.configuration,
-		model:         cloneModel(s.model),
+		model:         s.model.Clone(),
 		options:       cloneStreamOptions(s.options),
 		systemPrompt:  s.systemPrompt,
 		webSearch:     s.web.webSearch(),

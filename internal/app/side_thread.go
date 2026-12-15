@@ -338,15 +338,6 @@ func sideThreadSystemPrompt(parent string) string {
 	return parent + "\n\n" + sideThreadInstruction
 }
 
-// cloneModel deep-copies every mutable field of a model selection so a side
-// thread's request metadata cannot alias the parent's live model state.
-func cloneModel(model llm.Model) llm.Model {
-	cloned := model
-	cloned.ThinkingLevelMap = model.ThinkingLevelMap.Clone()
-	cloned.InputModalities = slices.Clone(model.InputModalities)
-	return cloned
-}
-
 // cloneStreamOptions deep-copies every mutable field of stream options so a
 // later parent temperature change cannot drift an existing side thread.
 func cloneStreamOptions(options llm.StreamOptions) llm.StreamOptions {

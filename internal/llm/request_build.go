@@ -23,12 +23,7 @@ type RequestConfig struct {
 // alias the live run.
 func (c RequestConfig) Clone() RequestConfig {
 	cloned := c
-	cloned.Model.ThinkingLevelMap = c.Model.ThinkingLevelMap.Clone()
-	cloned.Model.InputModalities = slices.Clone(c.Model.InputModalities)
-	if c.Model.WebSearch != nil {
-		support := *c.Model.WebSearch
-		cloned.Model.WebSearch = &support
-	}
+	cloned.Model = c.Model.Clone()
 	if c.WebSearch != nil {
 		search := c.WebSearch.Clone()
 		cloned.WebSearch = &search
