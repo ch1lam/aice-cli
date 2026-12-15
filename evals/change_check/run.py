@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 KINDS = {"written_wrong", "left_stale"}
+SETS = {"dev", "holdout"}
 PROMPT = (
     "Use the check-change skill to check the uncommitted change in this repository. "
     "A person made this change: report findings and do not edit any file. "
@@ -45,6 +46,7 @@ class Expectation:
 class Case:
     id: str
     commit: str
+    set: str
     expect: list[Expectation]
     reject: list[Expectation] = field(default_factory=list)
     note: str = ""
@@ -74,6 +76,8 @@ def load_cases(path: Path) -> list[Case]:
         case_id, commit = raw.get("id"), raw.get("commit")
         if not case_id or not commit:
             raise ValueError(f"{where}: id and commit are required")
+        if raw.get("set") not in SETS:
+            raise ValueError(f"{where}: set must be one of {sorted(SETS)}")
         if case_id in seen:
             raise ValueError(f"{where}: duplicate id {case_id}")
         seen.add(case_id)
@@ -81,7 +85,7 @@ def load_cases(path: Path) -> list[Case]:
         if not expect:
             raise ValueError(f"{where}: expect must not be empty")
         reject = [_expectation(e, f"{where} reject", False) for e in raw.get("reject", [])]
-        cases.append(Case(id=case_id, commit=commit, expect=expect, reject=reject, note=raw.get("note", "")))
+        cases.append(Case(id=case_id, commit=commit, set=raw["set"], expect=expect, reject=reject, note=raw.get("note", "")))
     return cases
 
 
@@ -248,6 +252,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--cases", type=Path, default=Path(__file__).with_name("cases.jsonl"))
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--filter", default="", help="regular expression over case ids")
+    parser.add_argument("--set", choices=sorted(SETS), help="only cases of this set")
     parser.add_argument("--timeout", type=int, default=1800, help="seconds per run")
     parser.add_argument("--out", type=Path, default=Path(__file__).with_name("results"))
     args = parser.parse_args(argv)
@@ -255,7 +260,8 @@ def main(argv: list[str]) -> int:
         print("set AICE_CHANGE_CHECK_EVAL=1 to run; each run calls a paid model", file=sys.stderr)
         return 2
     repo = Path(git(["rev-parse", "--show-toplevel"], Path(__file__).parent).decode().strip())
-    cases = [c for c in load_cases(args.cases) if re.search(args.filter, c.id)]
+    cases = [c for c in load_cases(args.cases)
+             if re.search(args.filter, c.id) and (args.set is None or c.set == args.set)]
     stamp = time.strftime("%Y%m%d-%H%M%S")
     out = args.out / stamp
     out.mkdir(parents=True)

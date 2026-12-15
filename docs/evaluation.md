@@ -184,8 +184,12 @@ benchmark Sessions stay in the ignored `jobs` directory and are not committed.
 text. Each line of `cases.jsonl` names a commit and what it made false:
 
 ```json
-{"id": "web-domain-lists-surface", "commit": "f673f2c", "note": "...", "expect": [{"paths": ["docs/web.md"], "pattern": "settings\\.json` or `/web`", "kind": "written_wrong"}]}
+{"id": "web-domain-lists-surface", "commit": "f673f2c", "set": "dev", "note": "...", "expect": [{"paths": ["docs/web.md"], "pattern": "settings\\.json` or `/web`", "kind": "written_wrong"}]}
 ```
+
+Each case belongs to a `set`. Change the Skill only against `dev` cases and
+report its effect on `holdout` cases, which it was never adjusted to; a case
+moves to `dev` once a Skill change was made in response to it.
 
 `expect` entries take `paths` (any one may hold the text), a regular expression
 `pattern` over the text, `kind` (`written_wrong` or `left_stale`) and optional
@@ -210,7 +214,7 @@ recall over non-minor entries, precision over findings that match an entry or a
 gives no finding list is listed under `failed` and left out of the scores;
 rerun it with `--filter`. Findings that match neither are
 listed as unlabeled for a person to label; add confirmed ones to `expect` and
-rejected ones to `reject`. `--runs` (default 3), `--filter` and `--timeout`
+rejected ones to `reject`. `--runs` (default 3), `--set`, `--filter` and `--timeout`
 adjust the run. Configuration comes from the user's settings and the
 environment; `--approve` also loads the replayed commit's project instructions.
 The subagent does most of the search, so set `AICE_SUBAGENT_THINKING` as well:

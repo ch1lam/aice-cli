@@ -13,7 +13,7 @@ CASES = Path(__file__).with_name("cases.jsonl")
 
 
 def case(expect, reject=()):
-    return run.Case(id="c", commit="abc", expect=list(expect), reject=list(reject))
+    return run.Case(id="c", commit="abc", set="dev", expect=list(expect), reject=list(reject))
 
 
 def expectation(pattern, paths=("docs/a.md",), minor=False):
@@ -81,9 +81,13 @@ class CasesTest(unittest.TestCase):
     def test_invalid_cases_are_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "cases.jsonl"
-            for line in ['{"id": "a", "commit": "b", "expect": []}',
-                         '{"id": "a", "commit": "b", "expect": [{"paths": ["x"], "pattern": "(", "kind": "left_stale"}]}',
-                         '{"id": "a", "commit": "b", "expect": [{"paths": ["x"], "pattern": "y", "kind": "other"}]}']:
+            valid = '{"id": "a", "commit": "b", "set": "dev", "expect": [{"paths": ["x"], "pattern": "y", "kind": "left_stale"}]}'
+            path.write_text(valid + "\n")
+            self.assertEqual(run.load_cases(path)[0].set, "dev")
+            for line in ['{"id": "a", "commit": "b", "set": "dev", "expect": []}',
+                         valid.replace('"dev"', '"other"'),
+                         valid.replace('"y"', '"("'),
+                         valid.replace('"left_stale"', '"other"')]:
                 path.write_text(line + "\n")
                 with self.assertRaises(ValueError):
                     run.load_cases(path)
