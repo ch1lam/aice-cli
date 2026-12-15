@@ -17,8 +17,9 @@ Session history.
 - `service:<id>` — an instance configured under `web.services`.
 
 At the start of each run AICE resolves the first usable entry. When that is
-`native`, the first usable service after it is the fallback: models without
-hosted search get `web_search` through it. The resolver is static: it checks
+`native`, the first service after it that is not disabled is the fallback:
+models without hosted search get `web_search` through it. If that service lacks
+its credential, there is no fallback and the reason is reported. The resolver is static: it checks
 configuration, enabled state and credential presence, never network
 reachability. Rules:
 

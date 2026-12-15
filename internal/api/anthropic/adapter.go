@@ -275,7 +275,7 @@ func messageParams(
 		}
 
 		if len(blocks) == 0 && role == llm.RoleAssistant {
-			// Only dropped search steps: the turn has nothing to replay.
+			// Nothing to replay, such as a turn of only dropped search steps.
 			continue
 		}
 		var converted anthropicsdk.MessageParam
