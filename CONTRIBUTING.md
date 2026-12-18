@@ -38,8 +38,8 @@ test suite.
 
 ## Make and verify a change
 
-Read [AGENTS.md](AGENTS.md) and [Architecture](docs/architecture.md) for the task
-map and package boundaries. Follow [Go quality](docs/go-quality.md) for code
+Read [AGENTS.md](AGENTS.md) and [Architecture](docs/architecture.md) for the
+rules and package boundaries. Follow [Go quality](docs/go-quality.md) for code
 changes and [Collaboration](docs/collaboration.md#verification-commands) for
 the required checks. No particular AI tool or local skill library is required.
 

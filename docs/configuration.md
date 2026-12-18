@@ -264,7 +264,7 @@ Session cache reads. Missing speed and cache measurements are omitted; cost is
 always shown, so unpriced usage reads `$0.000` (see Usage for its coverage).
 As width drops it sheds
 the cache total, then cost, then hit rate; output speed stays longest. Totals
-refresh when a run or command completes.
+update during a run as usage is reported.
 
 Session info shows identity, path, directory, active leaf and node/message/
 compaction counts. Opening any information window before the first prompt

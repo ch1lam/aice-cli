@@ -2,17 +2,14 @@
 
 ## Verification Commands
 
-- Documentation-only changes: run `git diff --check`, check changed relative
-  links and heading anchors, and verify behavior claims against their code
-  owners. Run focused tests when a disputed claim needs reproduction; a docs
-  edit alone does not require the full Go suite.
-- After Go code changes: format only modified Go files, then run `go test ./...` and `go vet ./...`.
-- When `.golangci.yml` exists, also run `golangci-lint run ./...` and fix new findings rather than suppressing them.
+- Documentation-only changes: verify behavior claims against their code owners;
+  `go test ./internal/repocheck` checks links, anchors and cited test names.
+- After Go code changes: run `go test ./...` and `go vet ./...`.
 - For concurrency, cancellation, channels, or shared-state changes, run `go test -race ./...`.
 - If a test file changes, run the focused test while iterating, then the full unit suite before handoff.
 - Tool and user-facing verification that exercises `grep` requires `rg` on `PATH`.
-- Classifier template (`internal/classify/prompt.go`) or default-model changes
-  bump `classify.PromptVersion` and attach a fresh evaluation report from
+- Classifier prompt changes (a test pins the rendered prompt to
+  `classify.PromptVersion`) or default-model changes attach a fresh evaluation report from
   `AICE_CLASSIFY_EVAL=1 go test -tags=integration ./internal/app -run TestClassifierEval -v`
   (provider and model from `AICE_PROVIDER`/`AICE_MODEL`), written to
   `internal/classify/eval/results/`. Run it at least three times with
@@ -53,18 +50,10 @@ and why, so a test is never loosened silently to make a change pass. Packages un
 separate, per-package changes. The long-run target is about half as many test
 lines as production lines.
 
-The [CI](../.github/workflows/ci.yml) and [release](../.github/workflows/release.yml)
-workflows share [verify.yml](../.github/workflows/verify.yml): Linux/macOS/Windows,
-the Go version from `go.mod`, ripgrep, race tests, vet, offline installer tests
-and, on Linux, the offline evaluation-tool tests.
-CI runs on `main` pushes and pull requests. Release publication requires both
-verification and builds, and occurs only on `v*` tag pushes; manual dispatch
-builds bundles without publishing. Only the publishing job receives write access.
-
-Windows uses `go test -race -p 1 -parallel 2 ./...` to bound process pressure
-without dropping tests or race detection. Preserve sequential real-ripgrep
-acceptance where concurrent child processes exhaust hosted-runner resources.
-A local pass establishes only that platform.
+CI ([verify.yml](../.github/workflows/verify.yml)) runs on Linux, macOS and
+Windows; a local pass establishes only that platform. Preserve sequential
+real-ripgrep acceptance where concurrent child processes exhaust hosted-runner
+resources.
 
 For macOS clipboard changes, use an isolated pasteboard:
 
@@ -83,29 +72,12 @@ action and terminal transcript so a deadline is not reduced to a closed-pipe err
 
 ## Documentation checks
 
-The [root-command documentation tests](../internal/cli/root_documentation_test.go)
-compare documented flag names/shorthands with Cobra and the
-[run-limit table](configuration.md#run-limits) with Cobra defaults and
-`config.SettingDefinitions`. They normalize CRLF to LF before matching headings
-and parsing tables; their line-ending regression covers both checkout formats.
-The Go test job runs them in CI. Run them without starting AICE:
-
-```sh
-go test ./internal/cli -run '^TestRootCommandDocumentation' -count=1
-```
-
-The [Web documentation test](../internal/config/web_documentation_test.go)
-compares the provider defaults table, instance ID pattern and result-count
-bounds in [Web configuration](web.md#configuration) with the code, and the
-config Web tests load that section's JSON example as their fixture:
-
-```sh
-go test ./internal/config -run '^TestWeb|^TestProjectWeb|^TestSaveWeb' -count=1
-```
-
-They cover these facts only. When changing a check, temporarily change a
-covered default, flag or environment name, confirm that the check fails, then
-restore the file and confirm it passes. Do not update prose to conceal a regression.
+Documentation tests compare documented facts with the code:
+[root flags and run limits](../internal/cli/root_documentation_test.go),
+[Web configuration](../internal/config/web_documentation_test.go) and
+[repository-wide links](../internal/repocheck/docs_test.go). They cover those
+facts only. When changing a check, break a covered fact, confirm the check
+fails, then restore it. Do not update prose to conceal a regression.
 
 ## Installer checks
 

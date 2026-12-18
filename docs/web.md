@@ -16,7 +16,8 @@ Session history.
   usable; whether a request's model supports it is decided per request.
 - `service:<id>` — an instance configured under `web.services`.
 
-At the start of each run AICE resolves the first usable entry. When that is
+When the process starts, and again when `/web` saves a change, AICE resolves
+the first usable entry. When that is
 `native`, the first service after it that is not disabled is the fallback:
 models without hosted search get `web_search` through it. If that service lacks
 its credential, there is no fallback and the reason is reported. The resolver is static: it checks

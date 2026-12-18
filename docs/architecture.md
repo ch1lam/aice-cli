@@ -74,8 +74,8 @@ cmd/aice → internal/app (composition and lifecycle)
   Startup:  config + trust + skill → frozen configuration and prompt
 ```
 
-The arrows describe calls, not imports. `agent` imports only `llm` among AICE
-packages; its Guard, recorder and catalog are injected consumer-owned interfaces.
+The arrows describe calls, not imports. The Agent's Guard, recorder and catalog
+are injected consumer-owned interfaces.
 The Loop owns tool execution, steering, follow-up, retries and stopping. TUI owns
 editing, local navigation and controller scheduling through `interaction`;
 it does not own execution or durable history. See [Runtime contracts](contracts.md).
@@ -111,61 +111,24 @@ Optional capabilities retain their own owners:
 
 ## Package map
 
-| Package | Ownership |
-| --- | --- |
-| `cmd/aice` | Minimal process entry point |
-| `internal/buildinfo` | Build-stamped version shared by CLI, updates, and protocol client identity |
-| `internal/app` | Composition root, lifecycle, prompt assembly, Sessions, Agent-event translation, interactive commands |
-| `internal/cli` | Cobra commands, flags, validation, exit behavior |
-| `internal/tui` | Bubble Tea presentation and interaction-event rendering |
-| `internal/acp` | Agent Client Protocol frontend over stdio: maps `interaction` events, Guard asks and Session switches to ACP; SDK types stay here; [ACP](acp.md) |
-| `internal/interaction` | Frontend-neutral capability set (`Frontend`), active-run, event, command and panel, settings and structured details, question, and input-mailbox contracts |
-| `internal/agent` | Agent Loop, retries, tool lifecycle, Agent events |
-| `internal/media` | Shared image decoding, conversion, validation, resizing, original retention and coordinate descriptions |
-| `internal/mcpclient` | One stdio/HTTP transport: SDK decoding and typed mapping, exact schema/structured JSON, bounded discovery/results, invalidation, cancellation and cleanup |
-| `internal/mcpauth` | OAuth discovery, registration, PKCE exchange and refresh protocol; app/config own user flow and persistence |
-| `internal/llm` | Canonical messages, models, usage, streams, context estimates |
-| `internal/api/{anthropic,openairesponses,openaicompletions}` | Protocol translation around official SDKs |
-| `internal/api/streamcore` | Protocol-neutral streaming mechanics shared by adapters |
-| `internal/provider/*` | Model catalogs, credentials, defaults and provider compatibility; `provider.Route` gates each request (identity, catalog model, API, content) and dispatches by API; [configuration](configuration.md) |
-| `internal/tool` | Host tools, background tasks, the subagent tool, web tools, questions, Skills and MCP discovery/result adapters; [execution guide](execution-sessions.md#tool-execution-boundary) |
-| `internal/evidence` | Leaf source/evidence contract retained as tool-result metadata; deterministic source IDs, validation, cloning |
-| `internal/web` | Provider-neutral search/fetch requests and results, classified errors, domain policy, pure source resolver, deterministic model rendering, shared search-service HTTP and evidence normalization |
-| `internal/web/exa` | Exa Search REST adapter: wire types, the search `type` option, error-body messages, result and cost mapping into evidence |
-| `internal/web/deepseek` | DeepSeek Search API adapter: wire types, domain constraints as query operators, normalization into evidence |
-| `internal/web/httpfetch` | Page fetcher: URL policy, IP-literal checks, standard-transport proxy/DNS/dialing, bounded redirects and bodies, HTML-to-Markdown extraction |
-| `internal/guard` | File/command/network policies, identity-bound MCP permissions, transient grants and allow/ask/deny decisions |
-| `internal/classify` | Auto mode action classifier: reasoning-blind request/verdict contract, nonce-framed two-stage prompt, labeled evaluation cases and scoring; `internal/app` routes auto mode decisions to it |
-| `internal/session` | Versioned JSONL replay, tree navigation, compaction context |
-| `internal/trust` | Protected-resource discovery and global Trust decisions |
-| `internal/skill` | Agent Skill discovery, SKILL.md parse, source layering, embedded builtins |
-| `internal/config` | Instance-local Viper precedence, effective snapshots, and locked atomic preference/credential persistence |
-| `internal/lockedfile` | Cross-process OS file locks with bounded waits and atomic file replacement, shared by config and Trust |
-| `internal/deps` | Verified ripgrep, Windows Git Bash, pinned agent-browser and Cua provisioning |
-| `internal/desktop` | Computer Use preset: the `cua-driver mcp` service definition and Cua's macOS permission flow; [Computer Use](desktop.md) |
-| `internal/browser` | Browser preset: the `agent-browser mcp` service definition, its window/target choices and session close; [Browser](browser.md) |
-| `internal/update` | Checksum-validated GitHub release updates |
-| `internal/hostpath` | Host path canonicalization, comparison keys, membership, tilde expansion, slash-normalized display |
-| `internal/jsonutil`, `internal/apitest` | Focused shared JSON and test infrastructure |
-| `internal/utf8text` | Byte-bounded UTF-8 prefixes shared by tool output and web evidence |
-
-Create a package only when implementation requires it. Avoid vague packages
-such as `core`, `types`, `services`, `utils`, or `helpers`.
+Each package's doc comment states what it owns (`go doc ./internal/<pkg>`).
+Repository checks in [internal/repocheck](../internal/repocheck) require that
+comment, reject `init()` and responsibility-free names such as `utils`, and
+enforce the import boundaries below.
 
 ## Dependency and ownership rules
 
-- `cmd/aice` delegates assembly to `app`; CLI and TUI use application capabilities.
-  Dependencies are constructor-wired, with no mutable service registry, service
-  locator, `init()` wiring or DI framework. Fixed private dispatch tables are data.
+- `app` assembles; CLI and TUI use application capabilities. Dependencies are
+  constructor-wired, with no mutable service registry, service locator or DI
+  framework. Fixed private dispatch tables are data.
 - Interfaces belong to consumers. Constructors normally return concrete types;
   factories may return the consumer capability they select. Create a package only
   for a distinct responsibility, not to make a diagram symmetric.
-- `agent` does not import UI, concrete tools, Session storage, provider SDKs or
-  `guard`. Non-empty tools and dynamic catalogs require an injected Guard.
-  The recorder persists accepted source messages before dependent effects.
+- Non-empty tools and dynamic catalogs require an injected Guard. The recorder
+  persists accepted source messages before dependent effects.
 - `llm` owns canonical messages, usage and thinking semantics. Providers own model
   catalogs, capabilities and credentials; `api` owns SDK/wire translation.
-  Provider packages do not import `agent`. App selects Session routing identity;
+  App selects Session routing identity;
   providers encode it on the transport.
 - Sessions are the sole durable transcript. Context, history search and display
   are derived views. Do not merge states with different publication or invalidation
@@ -173,9 +136,9 @@ such as `core`, `types`, `services`, `utils`, or `helpers`.
 - Host tools inherit process privileges. Guard checks calls; Trust gates project
   inputs. Neither is an OS sandbox. See [execution boundary](execution-sessions.md#tool-execution-boundary)
   and [Project Trust](project-trust.md).
-- Prefer the standard library. New direct dependencies require a concrete reason,
-  maintenance/license review and explicit user approval. Versions live in
-  [go.mod](../go.mod), not duplicated catalogs in these guides.
+- Prefer the standard library. Each direct dependency's reason and license is
+  recorded in `approvedDependencies` ([deps_test.go](../internal/repocheck/deps_test.go));
+  adding one needs explicit user approval.
 
 ### SDK and authentication integration
 
@@ -204,27 +167,6 @@ change. Do not maintain parallel implementations for old AICE behavior. An
 upstream protocol version required by a current integration is handled through
 the current SDK's supported API, not by pinning the whole application to an old
 SDK or rebuilding that protocol in AICE.
-
-Direct dependencies in [go.mod](../go.mod) and their reason:
-
-| Dependency | Reason / license |
-| --- | --- |
-| `github.com/anthropics/anthropic-sdk-go` | Anthropic Messages protocol adapter; MIT |
-| `github.com/openai/openai-go/v3` | OpenAI Responses and Chat Completions protocol adapters; Apache-2.0 |
-| `github.com/modelcontextprotocol/go-sdk` | Protocol transport behind `mcpclient`; Apache-2.0/MIT transition, see Cua provenance below |
-| `github.com/coder/acp-go-sdk` | Agent Client Protocol types and stdio connection, confined to `internal/acp`; Apache-2.0 |
-| `github.com/creativeprojects/go-selfupdate` | GitHub release lookup, checksum validation and executable replacement in `internal/update`; MIT |
-| `github.com/Masterminds/semver/v3` | Release version parsing and comparison in `internal/update`; MIT |
-| `github.com/spf13/cobra`, `github.com/spf13/pflag` | CLI commands and flags; Apache-2.0, BSD-3-Clause |
-| `github.com/spf13/viper` | Instance-local settings precedence registry; MIT |
-| `charm.land/bubbletea/v2`, `charm.land/bubbles/v2`, `charm.land/lipgloss/v2`, `charm.land/glamour/v2`, `github.com/charmbracelet/x/ansi` | TUI runtime, input widgets, layout, Markdown rendering and ANSI-aware width/truncation; MIT |
-| `github.com/yuin/goldmark` | Markdown structure, including nested/streaming code blocks; MIT |
-| `mvdan.cc/sh/v3` | Bash AST for command and path checks; MIT |
-| `gopkg.in/yaml.v3` | Agent Skill frontmatter; MIT |
-| `golang.org/x/text` | Unicode normalization for read-path matching; BSD-3-Clause |
-| `golang.org/x/image` | BMP/WebP decoding; BSD-3-Clause |
-| `golang.org/x/net` | HTML parsing, charset and IDNA; BSD-3-Clause |
-| `golang.org/x/sys` | Windows file locks and process control, platform-specific Cua installation; BSD-3-Clause |
 
 Imported resources retain source/commit and license notices. Helper provenance
 is owned by [agent-browser VENDOR.md](../internal/deps/agentbrowser/VENDOR.md)

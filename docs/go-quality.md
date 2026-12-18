@@ -20,12 +20,10 @@
   Prefer idiomatic Go and the standard library. New dependencies follow
   [Architecture](architecture.md#dependency-and-ownership-rules).
 - Keep functions focused, handle errors early, and name packages after their
-  responsibility. Avoid vague `core`, `services`, `utils`, or `helpers`
-  packages. Existing narrow shared packages are listed in the
-  [package map](architecture.md#package-map).
+  responsibility.
 - Define small interfaces at the consumer boundary when substitution or testing
   needs them. Accept interfaces and normally return concrete types. Wire
-  dependencies through constructors; do not hide them in globals or `init()`.
+  dependencies through constructors, not globals.
 - Prefer useful zero values. Initialize maps before writing; use nil versus
   empty slices according to the API/JSON contract. Clone mutable data when
   crossing ownership boundaries; do not add blanket copying everywhere.
