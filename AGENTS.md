@@ -5,6 +5,8 @@ Loop, replaceable provider/tool/UI boundaries and append-only Session history.
 `go test ./...` and `go vet ./...` must pass; `internal/repocheck` enforces
 package boundaries, approved dependencies, formatting and documentation links.
 Read a failing check's message rather than weakening the check.
+A file with a `// Documented in docs/…#section` comment changes with that
+section; `AICE_DOC_BASE=main go test ./internal/repocheck` checks it.
 
 Rules no check can catch:
 

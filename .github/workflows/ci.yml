@@ -11,3 +11,25 @@ permissions:
 jobs:
   test:
     uses: ./.github/workflows/verify.yml
+
+  docs-follow-code:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Code with a "Documented in" pointer must change with its guide section,
+      # or a commit must explain why with a "Docs-unchanged:" trailer.
+      - name: Documented sections follow code
+        env:
+          AICE_DOC_BASE: origin/${{ github.base_ref }}
+        run: go test ./internal/repocheck -run '^TestChangedCodeUpdatesItsDocs$' -count=1 -v
