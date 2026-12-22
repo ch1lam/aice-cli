@@ -13,6 +13,8 @@ import (
 
 // Static cross-platform archive check. No downloaded executable is run, no
 // native signature acceptance is inferred, and no user installation is touched.
+//
+//	AICE_CUA_TEST_ARTIFACTS=/abs/archives go test -tags=integration ./internal/deps -run TestCuaNativeReleaseArchives -v
 func TestCuaNativeReleaseArchives(t *testing.T) {
 	directory := os.Getenv("AICE_CUA_TEST_ARTIFACTS")
 	if directory == "" {

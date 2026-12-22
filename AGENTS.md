@@ -28,6 +28,5 @@ Rules no check can catch:
   (gitmoji + type + Chinese subject, one intent per commit).
 
 User guides are indexed in [docs/README.md](docs/README.md); keep README.md and
-README-zh.md in sync. Maintainer references: [Architecture](docs/architecture.md),
-[Runtime contracts](docs/contracts.md), [Verification](docs/collaboration.md),
-[Maintenance](docs/maintenance.md), [Go quality](docs/go-quality.md).
+README-zh.md in sync. Design direction and known
+discrepancies: [docs/design.md](docs/design.md).

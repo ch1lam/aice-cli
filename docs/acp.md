@@ -46,7 +46,7 @@ configuration and its Guard permissions ([MCP](mcp.md)).
 | config option `model` | The effective `provider/model`; setting it accepts only that value |
 
 The tool vocabulary is shared with print JSON events
-([contracts](contracts.md#print-ndjson-events)). Stop reasons: `max_tokens` and
+([Print NDJSON events](configuration.md#print-ndjson-events)). Stop reasons: `max_tokens` and
 `refusal` follow the last assistant message, a Loop run limit (turns, budgets,
 no progress, Guard denials) is `max_turn_requests`, otherwise `end_turn`. Other
 run failures are JSON-RPC errors. The prompt response `usage` is that prompt's

@@ -11,7 +11,7 @@ connection or tool permission; those are separate decisions.
 `internal/mcpclient` owns one bounded transport; `internal/config` owns scoped
 configuration/credentials; `internal/app` owns reusable connections and a frozen
 catalog per Run. The Loop owns next-round tool selection and checks Guard before
-each dispatch. See [runtime contracts](contracts.md#run-local-tool-selection).
+each dispatch.
 
 [Computer Use](desktop.md) is an application of this path: its setup writes the
 ordinary user service `cua`, which then follows every rule below.
@@ -425,7 +425,7 @@ whose connection is already approved (saved, approved earlier in this process,
 or under `--yolo`). It never prompts: unapproved services perform no I/O until
 `tool_search`. Optional discovery failures only leave
 that service searchable. Whole services, in key order, whose eligible schemas
-fit the [dynamic schema budget](contracts.md#run-local-tool-selection) remaining
+fit the dynamic schema budget remaining
 after pins are installed as `InitialTools` and named in the service summary; a
 service that does not fit is never partially loaded and stays searchable. Later
 search selections can evict initial tools like any older selection.
@@ -632,7 +632,7 @@ tool, the page fails rather than attaching another tool's schema by position.
 
 The tool adapter retains ordered text, validated images, embedded resources,
 labeled links, structured JSON, error status and bound execution provenance.
-Session's [structured source companion](contracts.md#structured-tool-outcomes)
+Session's structured source companion
 preserves spelling/whitespace where needed for identical replay. Generic media
 retains image originals and displayed-size information.
 
@@ -662,7 +662,7 @@ structured data; otherwise a separate text block shows an explicitly incomplete
 raw UTF-8 prefix. It preserves numeric spelling and is never presented as a
 complete JSON document. Unused content budget can extend that preview.
 Images consume the existing 1,200-token estimate and require at most 4 MiB of
-view bytes; a text-only model receives a [text notice](contracts.md#structured-tool-outcomes)
+view bytes; a text-only model receives a text notice
 in place of each image. A clipping notice supplies callable `tool_result_read` JSON arguments
 with the source's exact `call_id`, selecting structured data when present or
 metadata otherwise. If an unusually long selector cannot fit, the notice points
@@ -722,5 +722,6 @@ A later DeepWiki close failed after successful reads; local cleanup tests prove
 bounded close, not remote session deletion. Lexical retrieval does not translate
 queries or establish general model-quality/performance gains.
 
-Reproduction commands belong to [Verification](collaboration.md#real-mcp-interoperability)
-and [retrieval checks](collaboration.md#mcp-retrieval-checks).
+Reproduction commands are in the doc comments of the opt-in integration tests
+(`TestMCP*Interop*`, `TestDeepWikiRemoteReadOnly`, `TestLinearOAuthReadRefresh`,
+`TestMCPCatalogRetrievalEvaluation`).

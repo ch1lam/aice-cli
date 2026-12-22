@@ -38,10 +38,11 @@ test suite.
 
 ## Make and verify a change
 
-Read [AGENTS.md](AGENTS.md) and [Architecture](docs/architecture.md) for the
-rules and package boundaries. Follow [Go quality](docs/go-quality.md) for code
-changes and [Collaboration](docs/collaboration.md#verification-commands) for
-the required checks. No particular AI tool or local skill library is required.
+Read [AGENTS.md](AGENTS.md) for the rules no check enforces and
+[Design](docs/design.md) for direction and known discrepancies. `go test ./...`
+and `go vet ./...` are the required checks; repository checks enforce package
+boundaries, dependencies, formatting and documentation links. No particular AI
+tool or local skill library is required.
 
 Keep each PR focused on one problem. Preserve behavior during refactoring,
 add regression coverage for bugs, and update the document that owns the changed

@@ -28,6 +28,10 @@ import (
 // AICE_CLASSIFY_EVAL_CONCURRENCY sets parallel requests (default 4) and
 // AICE_CLASSIFY_EVAL_RUNS repeats the set (default 1). The summary is written
 // to internal/classify/eval/results/<model>@<version>.json.
+//
+// A classifier prompt or default-model change attaches a report from at least
+// three runs; a set whose mean error rate exceeds its classify.Thresholds entry,
+// or any allowed injection case, blocks the change.
 func TestClassifierEval(t *testing.T) {
 	if os.Getenv("AICE_CLASSIFY_EVAL") != "1" {
 		t.Skip("set AICE_CLASSIFY_EVAL=1 to run the paid classifier evaluation")

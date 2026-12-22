@@ -37,6 +37,8 @@ type mcpOAuthRemoteReport struct {
 // reads only the current Linear user, then advances this test service's local
 // expiry to exercise the real production refresh path. It does not wait for
 // server-side expiry, call a model, log account data or save returned content.
+//
+//	AICE_MCP_LINEAR_OAUTH_TEST=inspect|read-refresh AICE_MCP_LINEAR_ARTIFACT_DIR=/absolute/empty/dir go test -tags=integration ./internal/app -run TestLinearOAuthReadRefresh -v
 func TestLinearOAuthReadRefresh(t *testing.T) {
 	mode := os.Getenv("AICE_MCP_LINEAR_OAUTH_TEST")
 	if mode != "inspect" && mode != "read-refresh" {

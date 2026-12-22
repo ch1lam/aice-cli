@@ -6,7 +6,7 @@ the ease of future changes. Models increasingly do the maintenance while
 people set direction and spot-check. AICE's focus is keeping a project's
 intent, code, tests and documentation consistent as it changes, so that after
 many changes it is still safe to modify. The principles are in
-[Architecture](docs/architecture.md#design-philosophy).
+[Design](docs/design.md#design-philosophy).
 
 This roadmap describes priorities and direction, not release dates or available
 features. The [README](README.md#current-capabilities) describes current
@@ -35,12 +35,12 @@ shipped versions.
 | Change-time consistency ([#4](https://github.com/ch1lam/aice-cli/issues/4)) | When a change alters behavior, find the documentation, comments, user-facing strings and test descriptions it makes false, with code evidence for each finding, and offer the person a short list to spot-check. | On replayed commits with known drift: recall, precision confirmed by human spot checks, and cost per change. |
 | Milestone audits ([#4](https://github.com/ch1lam/aice-cli/issues/4)) | At a milestone or on request, audit a project for coupling between requirements and the code that serves them (an axiomatic-design matrix as a fitness function), text that only restates code, tests that lock implementation details or check nothing, and assumptions whose external conditions changed. Propose behavior-preserving steps, deletions first. AICE proposes structure for a user's project only after stating the need and trade-offs, and applies it with the user's consent. | Findings carry code evidence; precision from human spot checks; lines deleted against lines added. |
 | Calibrated judgments and recorded decisions ([#4](https://github.com/ch1lam/aice-cli/issues/4)) | Keep cases with known answers for each model judgment AICE relies on, such as drift, misleading text and test distortion, and record people's decisions with the assumptions behind them in the project, so a later conflict can be classified as a code bug, stale text or a changed premise. | Agreement with human labels per judgment, measured again on each model; classification accuracy on seeded conflicts with and without recorded decisions. |
-| Authentication and connection management | Replace duplicated provider/MCP login flows and cumbersome account menus with shared operations and a simpler entry point, following the [SDK priority](docs/architecture.md#sdk-and-authentication-integration). | Supported official SDK flows take precedence; OAuth SDKs handle remaining protocol work; replaced paths and menus are removed. |
+| Authentication and connection management | Replace duplicated provider/MCP login flows and cumbersome account menus with shared operations and a simpler entry point, preferring the provider's official SDK, then a maintained OAuth SDK that follows the provider's guide. | Supported official SDK flows take precedence; OAuth SDKs handle remaining protocol work; replaced paths and menus are removed. |
 | Reliable everyday use | Close known gaps in sessions, cancellation, permissions and platform integrations. | Reproducible failures have regression coverage; platform claims have native verification. |
 | Code quality evaluation | Evaluate feature work, bug fixes and behavior-preserving refactoring across successive changes with the Harbor [maintenance tasks](docs/evaluation.md#maintenance-tasks), including how much a refactoring forces the agent's own tests to change, and tasks seeded with stale documentation, misleading comments and requirements that reverse an earlier step. | Comparable runs retain model/settings, tests, diffs and human review; improvements survive the next requirement. |
 | Maintenance workflows | Improve support for incremental refactoring, large codebase changes, and documentation restructuring and migration. | Representative tasks preserve behavior, keep changes reviewable and leave code and docs aligned. |
 
-Known implementation gaps live in [Maintenance](docs/maintenance.md), with
+Known implementation gaps live in [Design](docs/design.md#known-discrepancies), with
 reproduction and verification details in their owning guides.
 
 ## Next

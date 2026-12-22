@@ -14,6 +14,8 @@ import (
 
 // This opt-in verifies a local release archive and temporary extraction only.
 // It does not install /Applications, launch a service, request TCC or capture.
+//
+//	AICE_CUA_TEST_ARCHIVE=/abs/cua-driver-rs-<version>-darwin-universal.tar.gz go test -tags=integration ./internal/deps -run TestNativeCuaArtifactExtraction -v
 func TestNativeCuaArtifactExtraction(t *testing.T) {
 	archive := os.Getenv("AICE_CUA_TEST_ARCHIVE")
 	if archive == "" {

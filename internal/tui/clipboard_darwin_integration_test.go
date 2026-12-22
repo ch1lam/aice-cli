@@ -13,6 +13,8 @@ import (
 
 // Exercise the real AppKit bridge with an isolated pasteboard. The user's
 // general clipboard is never read or changed by this test.
+//
+//	go test -tags=integration ./internal/tui -run '^TestMacClipboardNativeFormats$'
 func TestMacClipboardNativeFormats(t *testing.T) {
 	for _, format := range []string{"empty", "text", "png", "tiff"} {
 		t.Run(format, func(t *testing.T) {

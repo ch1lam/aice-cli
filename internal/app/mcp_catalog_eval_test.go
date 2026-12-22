@@ -36,6 +36,8 @@ type mcpSearchEvaluation struct {
 // This is an opt-in, deterministic retrieval evaluation, not a provider or
 // task-completion test. Natural-language misses remain visible in its report;
 // the plan's 95% tuning target is not replaced by successful exact-ID lookups.
+//
+//	AICE_MCP_SEARCH_EVAL=1 go test ./internal/app -run TestMCPCatalogRetrievalEvaluation -count=1 -v
 func TestMCPCatalogRetrievalEvaluation(t *testing.T) {
 	if os.Getenv("AICE_MCP_SEARCH_EVAL") != "1" {
 		t.Skip("set AICE_MCP_SEARCH_EVAL=1 for the 50-task retrieval evaluation")

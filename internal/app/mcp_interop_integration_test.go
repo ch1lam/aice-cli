@@ -84,6 +84,8 @@ func TestMCPInteropModelSelection(t *testing.T) {
 
 // Explicit paths select an already installed server. This test never installs
 // packages, reads provider credentials or gives the server user/workspace files.
+//
+//	AICE_MCP_FILESYSTEM_TEST=1 AICE_MCP_TEST_NODE=/path/to/node AICE_MCP_FILESYSTEM_ENTRY=/path/to/server-filesystem/dist/index.js go test -tags=integration ./internal/app -run TestMCPFilesystemPrintInterop -v
 func TestMCPFilesystemPrintInterop(t *testing.T) {
 	if os.Getenv("AICE_MCP_FILESYSTEM_TEST") != "1" {
 		t.Skip("set AICE_MCP_FILESYSTEM_TEST=1 and supply Node/server paths")

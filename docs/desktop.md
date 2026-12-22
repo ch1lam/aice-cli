@@ -76,13 +76,15 @@ to different windows coexists, while concurrent foreground input on one desktop
 can interfere. Cua's catalog is large, so it is usually reached through
 `tool_search` rather than [preloaded](mcp.md#run-catalog-and-tool-search).
 Screenshots reach image-capable models as ordinary MCP images; text-only models
-receive a [text notice](contracts.md#structured-tool-outcomes) instead.
+receive a text notice instead.
 
 ## Verification
 
 Offline tests cover the definition and the Settings setup flow with synthetic
 install and grant functions ([preset](../internal/desktop/preset_test.go),
 [Settings TUI](../internal/app/settings_tui_test.go)). Installer artifact checks
-are in [Verification](collaboration.md#computer-use-checks). Real-model desktop
+are the opt-in `TestNativeCua*` and `TestCuaNativeReleaseArchives` tests. A manual
+check, with authorization for OS prompts: `/desktop` → Set up / Repair, then
+`aice mcp status user:cua` and `aice mcp connect user:cua`. Real-model desktop
 tasks, Linux and Windows remain unverified in this design; Cua's own platform
 limits apply.

@@ -15,6 +15,8 @@ import (
 // directory. The supplied archive is still checked against the production pin.
 // Only --version and (on Windows) Authenticode verification execute; no daemon,
 // autostart, permissions, capture or user installation is involved.
+//
+//	AICE_CUA_TEST_NATIVE_ARCHIVE=/abs/native-archive go test -tags=integration ./internal/deps -run TestNativeCuaPrivateInstallation -v
 func TestNativeCuaPrivateInstallation(t *testing.T) {
 	archive := os.Getenv("AICE_CUA_TEST_NATIVE_ARCHIVE")
 	if archive == "" {

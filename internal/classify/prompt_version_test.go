@@ -10,7 +10,7 @@ import (
 
 // promptDigests pins what the model reads under each PromptVersion. A change
 // to the template, rules, budgets or instructions fails here until the version
-// is bumped and a fresh evaluation report is attached (docs/collaboration.md).
+// is bumped and a fresh evaluation report is attached (see TestClassifierEval).
 var promptDigests = map[string]string{
 	"2026-11.3": "fc4131669abf429f100536017205fb856ee811a2d4712edf44346c20df55641d",
 }

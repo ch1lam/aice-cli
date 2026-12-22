@@ -220,8 +220,7 @@ cancels and waits for completion before editing resumes. Esc only closes or
 backs out. Resource changes reject previously prepared runs
 and make old BTW snapshots read-only. Failed preparation or saving preserves
 the prior runtime; committed changes survive closing the panel. Domain actions
-report partial external effects separately. See [Settings lifecycle
-contracts](contracts.md#settings-and-usage-capabilities).
+report partial external effects separately.
 
 Settings drafts, credentials and authorization responses never enter prompt or
 Session history.
@@ -364,7 +363,6 @@ a missing key uses the default mapping, a string maps to a wire token, and `null
 is unsupported. Missing `off`–`high` entries are supported by default; `xhigh` and
 `max` require explicit entries. Equivalent mappings collapse into one choice.
 Update catalogs and their tests together; protocol adapters only encode them.
-See [model contracts](contracts.md#messages-and-model-boundary).
 
 Model availability, remote limits and billing can differ from compiled metadata.
 Costs are estimates and do not model every service tier, long-context surcharge,
@@ -407,7 +405,7 @@ Servers that send a streamed tool call's `index` only on its first chunk are
 accepted: an index-less chunk continues the latest call unless it carries a
 different call ID.
 
-Model retries belong to the [Agent Loop](contracts.md#agent-loop); they are not
+Model retries belong to the Agent Loop; they are not
 an account-wide rate limiter. Subscription eligibility, quota and billing remain
 controlled by the provider; client headers alone do not establish approval.
 
@@ -438,7 +436,7 @@ Settings login and `/login` use one application coordinator. Credential and
 preference writes remain separate; failures report what committed. An API-key-only
 save leaves current clients unchanged. A changed OAuth credential also invalidates
 prepared runs and BTW snapshots because subscription clients reread it on each
-request. See [lifecycle contracts](contracts.md#settings-and-usage-capabilities).
+request.
 
 In the TUI, `/login` first offers `Sign in with an account` or
 `Sign in with an API key`, then a provider menu. Confirm each menu level before
@@ -738,8 +736,47 @@ itself succeeded.
 `--output-format json` writes one NDJSON event per line to stdout and does not
 duplicate progress on stderr. It is intended for integrations that need tool
 arguments, kinds, file locations, results, durations, retries, stop reasons,
-and token usage, with tool vocabulary shared with the ACP frontend. The
-stable event contract is documented in [Print NDJSON events](contracts.md#print-ndjson-events).
+and token usage, with tool vocabulary shared with the ACP frontend.
+
+### Print NDJSON events
+
+The stream is stable and additive. Each line is one JSON object selected by `type`; consumers must ignore
+unknown fields so later releases can add data without changing existing
+fields. The stream deliberately omits token-level `text_delta` events: complete
+assistant text and thinking are emitted once at `message_end`.
+
+| `type` | Fields |
+| --- | --- |
+| `agent_start` | `type` |
+| `message_end` | `role`, `text`, `thinking`, `usage`, `stop_reason`, `model` |
+| `tool_execution_start` | `tool_call_id`, `name`, `kind`, `status`, optional `locations`, `arguments` |
+| `tool_execution_end` | `tool_call_id`, `name`, `kind`, `status`, optional `locations`, `result`, `duration_ms` |
+| `retry_start` | `attempt`, `max_retries`, `delay_ms` |
+| `retry_end` | `attempt`, `success`, optional `error` |
+| `agent_end` | total `usage`, optional `error` |
+
+Tool events use the vocabulary shared with the ACP frontend
+(`interaction.ToolKindOf`, `interaction.ToolLocations`): `kind` is one of
+`read`, `edit`, `execute`, `fetch` or `other`; `status` is
+`in_progress` at start and `completed` or `failed` at end; `locations` lists
+absolute file paths. Both derive only from the Guard's normalized actions: at
+start from the extraction `Check` uses, at end from the actions recorded on the
+result. Tool names and tool-reported metadata never decide them, so a call
+without file, command or network actions is `other`.
+
+Only assistant messages produce `message_end`; tool-result message lifecycle
+events are represented by `tool_execution_end` and are not duplicated. Tool
+result text is limited to 16 KiB per event, including the trailing
+`...[truncated]` marker. Durations and delays are integer milliseconds. The
+`agent_end.usage` value includes every assistant `message_end` observed in the
+run, automatic summary attempts that report usage, and the usage of subagents
+reported in the run by tool results or notifications. Notifications produce no
+event of their own. Summary calls do not
+produce main-assistant events. Failed summaries and failed checkpoint writes
+still contribute known usage to the current print total; prior Session usage
+is not added again. The text printer reports the same accounting in its total
+diagnostic. As with other events, cancellation or output failure may prevent
+the final JSON event from being delivered.
 
 ## Agent Skills
 
@@ -755,8 +792,7 @@ AICE loads skills from three sources when preparing the process's run environmen
 
 The builtin skills are `create-skill`, guidance for writing a skill, and
 `check-change`, which finds documentation, comments, user-facing strings and
-test descriptions that a change made false, each with code evidence
-([Documentation upkeep](maintenance.md#documentation-upkeep)).
+test descriptions that a change made false, each with code evidence.
 
 When two skills share a name, project wins over user over builtin. `/skills`
 lists the process startup catalog; grouping indicates the source, not a
@@ -808,7 +844,6 @@ with Up/Down; recalled historical labels are plain text and can be reselected.
 disambiguate case-only collisions; select the displayed entry for those names.
 These references are an interactive composer feature; `--print` accepts ordinary
 requests to use a named Skill.
-Discovery and wiring are in [Skills](architecture.md#skills).
 
 Skill directories on disk are allowed automatically for read-class tools
 (`read`, `grep`, `find`, `ls`); `write` and `edit` are not granted. See
@@ -914,12 +949,11 @@ the system file manager if the terminal forwards that gesture. Composer clicks
 highlight the frame but do not position the caret; use keyboard editing.
 The key hints in the footer are clickable: the hint under the pointer is
 underlined, and a click runs it as its key would.
-See the [known textarea limitation](maintenance.md#composer-click-positioning-and-textarea-capabilities).
+See the [known textarea limitation](design.md#composer-click-positioning-and-textarea-capabilities).
 
 Shortcut help follows the focused window. Dialog keys cannot trigger background
 conversation actions; stale asynchronous paste replies are rejected after focus
-changes or draft clearing. Rendering ownership and shared paint/hit-test geometry
-are in [Concurrency and TUI](contracts.md#concurrency-and-tui).
+changes or draft clearing.
 
 ### Tool output and code panels
 

@@ -247,8 +247,8 @@ $0.75 per 1,000 successful requests (empty results and failures are free); the
 response reports no cost, so the recorded cost stays unknown.
 
 Default tests of both adapters use local fixtures; a real request requires the
-`integration` tag and an explicit opt-in, see
-[Verification](collaboration.md#web-checks).
+`integration` tag and an explicit opt-in (`TestRealExaSearch`,
+`TestRealDeepSeekSearch`).
 
 ## Native search
 

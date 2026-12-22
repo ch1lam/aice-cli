@@ -98,7 +98,7 @@ and their subagents, share the `aice` session unless a tool call passes another
 ## Screenshots and authority
 
 Screenshots return as MCP images: image-capable models see them, text-only
-models receive a [text notice](contracts.md#structured-tool-outcomes), and the
+models receive a text notice, and the
 Session retains the source. agent-browser also writes screenshot files under
 its own directory. Browser tools act on real pages and can submit forms; Guard
 approval of a tool is not page-level authorization, and AICE adds no domain

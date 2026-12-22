@@ -540,7 +540,7 @@ credentials/prompt content out of logs.
   changed or oversized files retain the original matching text and an explanation.
   Per-call caching is bounded to 128 files / 16 MiB; uncached reads still obey the
   file cap. It is not a filesystem snapshot or a bound on all temporary decoding
-  allocations. [Truncation metadata](contracts.md#tool-truncation-metadata) distinguishes
+  allocations. Truncation metadata distinguishes
   match, byte and long-line limits.
 - `find` lists the files ripgrep would search (`rg --files --hidden`, the same
   ignore rules as `grep`): hidden files are included, `.gitignore`/`.ignore`
@@ -603,7 +603,7 @@ reported it, it arrives as a notification: a user-role message AICE writes
 user]` and the number of tasks it reports and of those still running, then
 carrying each finished task's status with a command's last 2 KiB of output or
 a subagent's whole report. Through
-[Loop notifications](contracts.md#agent-loop) the run takes it after the
+Loop notifications the run takes it after the
 current tool round, or when the model would otherwise stop, and continues with
 it. A task that finishes while no run is active, such as one whose run was
 cancelled, wakes the interactive TUI: once idle, it starts a run whose prompt
@@ -1048,15 +1048,13 @@ run configs are not tree nodes and never enter model context. A configuration
 is durable before the model call it governs, and every assistant message
 written by the Loop names it in `request_config`; appending a message that
 names an unrecorded configuration is rejected. `session.RebuildRequest`
-derives the exact request of any such message from the Session alone (see
-[Runtime contracts](contracts.md#agent-loop)). Older messages without the field
+derives the exact request of any such message from the Session alone. Older messages without the field
 remain readable but cannot be rebuilt.
 
 Tool result metadata (evidence, truncation, diffs, structured outcomes and image
 originals) stays in the same additive v3 source records. Old records gain no
 inferred metadata, live capability or authorization. Protocol and TUI views are
-derived without rewriting source; [Runtime contracts](contracts.md#messages-and-model-boundary)
-own validation and cloning. `tool_result_read` accesses retained results on the
+derived without rewriting source. `tool_result_read` accesses retained results on the
 active ancestry, including before compaction, without re-execution; see
 [MCP readback](mcp.md#model-views-and-result-readback).
 
@@ -1227,7 +1225,7 @@ Before execution resumes, AICE appends an error result for each outstanding tool
 call on the active branch. The result has no text of its own and records the
 `unknown` execution state; its model view carries the single notice that the
 tool may have produced effects and the current state should be inspected before
-retrying ([structured tool outcomes](contracts.md#structured-tool-outcomes)).
+retrying (structured tool outcomes).
 The transcript shows the same notice as the call's output. Existing
 results remain unchanged, recovery is idempotent, and AICE never replays the
 interrupted call itself. Tree inspection does not append recovery messages.

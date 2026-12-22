@@ -27,7 +27,7 @@ func TestDocumentedHelperVersionsMatchPins(t *testing.T) {
 		"docs/desktop.md":                      cua,
 		"internal/deps/cua/VENDOR.md":          cua,
 	}
-	byLine := []string{"README.md", "README-zh.md", "docs/installation.md", "docs/collaboration.md", "docs/configuration.md", "docs/mcp.md"}
+	byLine := []string{"README.md", "README-zh.md", "docs/installation.md", "docs/configuration.md", "docs/mcp.md"}
 	check := func(file string, line int, text string, allowed []string) {
 		for _, version := range semver.FindAllString(text, -1) {
 			if !slices.Contains(allowed, version) {

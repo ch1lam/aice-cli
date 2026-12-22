@@ -20,9 +20,7 @@ and quickstart. Use this index for task-specific guides.
 ## Contributing and evaluating
 
 - [Contributing](../CONTRIBUTING.md): setup, changes, verification and pull requests.
-- [Architecture](architecture.md) and [Runtime contracts](contracts.md): ownership and runtime behavior.
-- [Go quality](go-quality.md) and [Collaboration](collaboration.md): engineering and verification rules.
-- [Maintenance](maintenance.md): code entry points and known discrepancies.
+- [Design](design.md): design philosophy, the questions before adding a capability, and known discrepancies.
 - [Evaluation](evaluation.md): running AICE in Harbor through ACP, task sets,
   experiments and the multi-step maintenance tasks.
 

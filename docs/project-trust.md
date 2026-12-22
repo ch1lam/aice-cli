@@ -16,7 +16,7 @@ Only these workspace-relative resources are protected:
 | `.aice/APPEND_SYSTEM.md` | regular file | Appended after the base and `AGENTS.md` |
 | `.aice/settings.json` | regular file | Overrides user configuration, including endpoints and API keys, below environment variables and flags |
 | `.mcp.json` | regular file | Portable project MCP services (`mcpServers`/`servers`), loaded as separate project sources |
-| `.agents/skills/` | directory | Project-level Agent Skills are discovered and listed in the system prompt. See [Skills](architecture.md#skills). |
+| `.agents/skills/` | directory | Project-level Agent Skills are discovered and listed in the system prompt. |
 
 The nested MCP collection is an exception to scalar configuration precedence:
 trusted project services retain separate source identities and never merge
@@ -40,7 +40,7 @@ so an escaping symlink at that path fails discovery. This is not a guarantee
 that skill bodies are read through `os.Root`: after Trust succeeds, the current
 skill scanner uses `os.DirFS`. Do not extend the prompt-file confinement claim
 to the entire skill tree. `SKILL.md` parse and size constraints are in
-[Skills](architecture.md#skills).
+[Agent Skills](configuration.md#agent-skills).
 
 ## Decision order
 
@@ -77,8 +77,7 @@ not project configuration files.
 
 Both entry points use [project_trust.go](../internal/app/project_trust.go).
 A successful save invalidates older Settings drafts, but never the loaded project
-context; failed saves remain retryable. Runtime revision ownership is defined in
-[Settings contracts](contracts.md#settings-and-usage-capabilities).
+context; failed saves remain retryable.
 
 ## Prompt assembly
 
@@ -98,7 +97,7 @@ from trusted project `.aice/APPEND_SYSTEM.md`, otherwise global
 `~/.aice/APPEND_SYSTEM.md`. When the merged skill catalog is non-empty, a
 list of skill names and descriptions is appended last so a custom `SYSTEM.md`
 still receives it. Skill bodies are not injected; they load on demand through
-the `skill` tool. See [Skills](architecture.md#skills).
+the `skill` tool.
 
 Compaction always uses its fixed, AICE-owned prompt; project prompt files are
 not included in compaction requests.

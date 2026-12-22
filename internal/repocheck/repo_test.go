@@ -108,8 +108,8 @@ func within(dir, prefix string) bool {
 	return dir == prefix || strings.HasPrefix(dir, prefix+"/")
 }
 
-// importRules are the package boundaries from docs/architecture.md and
-// docs/contracts.md. Paths are module-relative.
+// importRules are the package boundaries that keep control flow, wire
+// formats and presentation at their owners. Paths are module-relative.
 var importRules = []struct {
 	pkg    string   // the package and its subpackages
 	only   []string // when set, the only AICE packages it may import
