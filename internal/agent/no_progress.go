@@ -1,5 +1,8 @@
 package agent
 
+// Documented in docs/execution-sessions.md#repeated-tool-detection: keep that section true when this
+// file's behavior changes.
+
 import (
 	"bytes"
 	"crypto/sha256"

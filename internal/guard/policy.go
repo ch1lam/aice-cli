@@ -1,5 +1,8 @@
 package guard
 
+// Documented in docs/execution-sessions.md#policies: keep that section true when this
+// file's behavior changes.
+
 import (
 	"context"
 	"os"

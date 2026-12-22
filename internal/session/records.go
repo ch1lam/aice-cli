@@ -2,6 +2,9 @@
 // append-only JSONL tree.
 package session
 
+// Documented in docs/execution-sessions.md#sessions: keep that section true when this
+// file's behavior changes.
+
 import (
 	"crypto/rand"
 	"encoding/hex"

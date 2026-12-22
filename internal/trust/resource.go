@@ -1,5 +1,8 @@
 package trust
 
+// Documented in docs/project-trust.md#protected-project-resources: keep that section true when this
+// file's behavior changes.
+
 import (
 	"fmt"
 	"os"

@@ -1,6 +1,9 @@
 // Package cli defines AICE's command-line surface and exit behavior.
 package cli
 
+// Documented in docs/configuration.md#command-line-options: keep that section true when this
+// file's behavior changes.
+
 import (
 	"context"
 	"errors"

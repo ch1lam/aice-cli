@@ -1,5 +1,8 @@
 package config
 
+// Documented in docs/execution-sessions.md#permission-rules: keep that section true when this
+// file's behavior changes.
+
 import (
 	"context"
 	"encoding/json"

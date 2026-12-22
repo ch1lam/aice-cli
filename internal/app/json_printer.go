@@ -1,5 +1,8 @@
 package app
 
+// Documented in docs/configuration.md#print-ndjson-events: keep that section true when this
+// file's behavior changes.
+
 import (
 	"context"
 	"encoding/json"

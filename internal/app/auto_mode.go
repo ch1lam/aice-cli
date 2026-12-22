@@ -1,5 +1,8 @@
 package app
 
+// Documented in docs/execution-sessions.md#auto-mode: keep that section true when this
+// file's behavior changes.
+
 import (
 	"bufio"
 	"context"

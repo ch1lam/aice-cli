@@ -1,5 +1,8 @@
 package tool
 
+// Documented in docs/execution-sessions.md#background-tasks: keep that section true when this
+// file's behavior changes.
+
 import (
 	"context"
 	"crypto/rand"
