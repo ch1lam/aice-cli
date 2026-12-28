@@ -853,7 +853,7 @@ func (a *application) loadConfiguredModel(inputs config.LoadOptions) (configured
 		configuration.Provider = unavailable.provider
 		return configuredModel{
 			configuration: configuration,
-			model:         llm.Model{ID: unavailable.model, Provider: llm.ProviderID(unavailable.provider)},
+			model:         applyContextWindow(llm.Model{ID: unavailable.model, Provider: llm.ProviderID(unavailable.provider)}, configuration),
 			options:       llm.StreamOptions{Thinking: llm.ThinkingLevelOff},
 			modelErr:      err,
 		}, err

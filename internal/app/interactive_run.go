@@ -275,8 +275,7 @@ func (r *interactiveRun) Run(ctx context.Context) error {
 			return nil
 		}
 		if display.Kind != interaction.EventAssistantDelta {
-			usage := contextDisplay(snapshot.model, snapshot.configuration,
-				input.SystemPrompt, snapshot.tools, contextHistory)
+			usage := contextDisplay(snapshot.model, input.SystemPrompt, snapshot.tools, contextHistory)
 			display.Context = &usage
 		}
 		switch display.Kind {

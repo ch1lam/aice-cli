@@ -10,30 +10,30 @@ import (
 	"github.com/ch1lam/aice-cli/internal/provider/custom"
 )
 
+// contextWindowOverride is the context_windows entry for model, or zero.
+func contextWindowOverride(model llm.Model, configuration config.Config) int64 {
+	return configuration.ContextWindows[string(model.Provider)+"/"+model.ID]
+}
+
+// applyContextWindow gives model its context_windows override. Every model a
+// Session holds has been through it, so displays read model.ContextWindow.
 func applyContextWindow(model llm.Model, configuration config.Config) llm.Model {
-	if window := configuration.ContextWindows[string(model.Provider)+"/"+model.ID]; window > 0 {
+	if window := contextWindowOverride(model, configuration); window > 0 {
 		model.ContextWindow = window
 	}
 	return model
 }
 
-func displayContextWindow(model llm.Model, configuration config.Config) int64 {
-	if window := configuration.ContextWindows[string(model.Provider)+"/"+model.ID]; window > 0 {
-		return window
-	}
-	return model.ContextWindow
-}
-
 func contextWindowInformation(model llm.Model, configuration config.Config) string {
-	window := displayContextWindow(model, configuration)
+	window := model.ContextWindow
 	if window <= 0 {
-		return fmt.Sprintf("Context window: unknown (local budget %d; configure context_windows)", model.ContextWindow)
+		return fmt.Sprintf("Context window: unknown (local budget %d; configure context_windows)", window)
 	}
 	source := "provider catalog default"
 	if model.Provider == custom.ProviderID {
 		source = "custom fallback default"
 	}
-	if configuration.ContextWindows[string(model.Provider)+"/"+model.ID] > 0 {
+	if contextWindowOverride(model, configuration) > 0 {
 		source = "context_windows override"
 	}
 	return fmt.Sprintf("Context window: %d tokens (%s)", window, source)
@@ -41,29 +41,24 @@ func contextWindowInformation(model llm.Model, configuration config.Config) stri
 
 func (s *interactiveSession) contextSnapshot() interaction.DisplayContext {
 	settings := s.settingsSnapshot()
-	return s.contextSnapshotFor(settings.model, settings.configuration, settings.systemPrompt)
+	return s.contextSnapshotFor(settings.model, settings.systemPrompt)
 }
 
-func (s *interactiveSession) contextSnapshotFor(
-	model llm.Model,
-	configuration config.Config,
-	systemPrompt string,
-) interaction.DisplayContext {
+func (s *interactiveSession) contextSnapshotFor(model llm.Model, systemPrompt string) interaction.DisplayContext {
 	history, err := s.conversation.sideSnapshot()
 	if err != nil {
-		return interaction.DisplayContext{Window: displayContextWindow(model, configuration)}
+		return interaction.DisplayContext{Window: model.ContextWindow}
 	}
-	return contextDisplay(model, configuration, systemPrompt, s.tools, history)
+	return contextDisplay(model, systemPrompt, s.tools, history)
 }
 
 func contextDisplay(
 	model llm.Model,
-	configuration config.Config,
 	systemPrompt string,
 	tools []agent.Tool,
 	history []llm.AgentMessage,
 ) interaction.DisplayContext {
-	display := interaction.DisplayContext{Window: displayContextWindow(model, configuration)}
+	display := interaction.DisplayContext{Window: model.ContextWindow}
 	// An untouched conversation displays zero until its first input is accepted.
 	if len(history) == 0 {
 		display.Known = true

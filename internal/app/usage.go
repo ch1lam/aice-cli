@@ -24,7 +24,7 @@ func (s *interactiveSession) ReadUsage(ctx context.Context) (interaction.UsageSn
 	revision, _ := s.settingsStatus()
 	result := interaction.UsageSnapshot{Revision: revision, ReadAt: time.Now(), Directory: s.workspacePath,
 		Provider: string(settings.model.Provider), Model: settings.model.ID,
-		Context:      s.contextSnapshotFor(settings.model, settings.configuration, settings.systemPrompt),
+		Context:      s.contextSnapshotFor(settings.model, settings.systemPrompt),
 		WindowSource: contextWindowInformation(settings.model, settings.configuration), CostStatus: "Unavailable",
 		Scope: "Recorded usage across all branches, compactions and reported subagent runs; excludes temporary BTW answers. Interrupted requests may be unreported.", Throughput: throughput}
 	// The preparation reservation excludes a Session switch, so the current

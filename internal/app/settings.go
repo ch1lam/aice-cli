@@ -258,7 +258,7 @@ func (s *interactiveSession) ReadSettings(ctx context.Context) (interaction.Sett
 // settingsDisplay carries display values without consuming SessionChanged/Transcript.
 func (s *interactiveSession) settingsDisplay(settings interactiveSettings) interaction.RuntimeState {
 	history, _ := s.conversation.sideSnapshot()
-	return interaction.RuntimeState{Model: interaction.DisplayModel{ID: settings.model.ID}, Thinking: interaction.DisplayThinking(settings.options.Thinking), APIKeyConfigured: providerConfigured(s.providers, settings.configuration), Context: contextDisplay(settings.model, settings.configuration, settings.systemPrompt, settings.tools, history)}
+	return interaction.RuntimeState{Model: interaction.DisplayModel{ID: settings.model.ID}, Thinking: interaction.DisplayThinking(settings.options.Thinking), APIKeyConfigured: providerConfigured(s.providers, settings.configuration), Context: contextDisplay(settings.model, settings.systemPrompt, settings.tools, history)}
 }
 
 // settingSection groups fields for display by their application-owned IDs.

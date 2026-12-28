@@ -686,7 +686,7 @@ func (s *interactiveSession) RuntimeState() interaction.RuntimeState {
 		PermissionMode:   s.permissionMode(),
 		Usage:            usage,
 		Throughput:       s.throughput,
-		Context:          s.contextSnapshotFor(s.model, s.configuration, s.systemPrompt),
+		Context:          s.contextSnapshotFor(s.model, s.systemPrompt),
 		BackgroundTasks:  s.tasks.Running(),
 		SessionChanged:   s.sessionChanged,
 		Transcript:       s.transcript,

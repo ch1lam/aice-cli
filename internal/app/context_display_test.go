@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -106,7 +107,7 @@ func TestContextWindowsFollowProviderAndModel(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if model.ContextWindow != test.want || displayContextWindow(model, configuration) != test.want {
+			if model.ContextWindow != test.want {
 				t.Fatalf("window = %d, want %d", model.ContextWindow, test.want)
 			}
 		})
@@ -131,7 +132,7 @@ func TestContextDisplayUsesCurrentWindowNotCumulativeUsage(t *testing.T) {
 	old.Timestamp = 99
 	old.Usage = llm.Usage{TotalTokens: 100000}
 	history := []llm.AgentMessage{old, assistant}
-	got := contextDisplay(model, config.Config{}, "system", nil, history)
+	got := contextDisplay(model, "system", nil, history)
 	if got != (interaction.DisplayContext{Tokens: 10000, Window: 200000, Known: true}) {
 		t.Fatalf("display = %+v", got)
 	}
@@ -140,22 +141,22 @@ func TestContextDisplayUsesCurrentWindowNotCumulativeUsage(t *testing.T) {
 		t.Fatal(err)
 	}
 	history = append(history, user)
-	got = contextDisplay(model, config.Config{}, "system", nil, history)
+	got = contextDisplay(model, "system", nil, history)
 	if got.Tokens != 10002 || !got.Estimated {
 		t.Fatalf("trailing input = %+v", got)
 	}
 	model.ID = "different-model"
-	got = contextDisplay(model, config.Config{}, "system", nil, history)
+	got = contextDisplay(model, "system", nil, history)
 	if !got.Estimated || got.Tokens >= 10000 {
 		t.Fatalf("reused another model's usage: %+v", got)
 	}
 	model.ID = "model"
 	summary := llm.CompactionSummaryMessage{Role: llm.RoleCompactionSummary, Summary: "earlier work", TokensBefore: 100000, Timestamp: 200}
-	got = contextDisplay(model, config.Config{}, "system", nil, []llm.AgentMessage{summary, assistant})
+	got = contextDisplay(model, "system", nil, []llm.AgentMessage{summary, assistant})
 	if !got.Known || !got.Estimated || got.Tokens >= 10000 {
 		t.Fatalf("stale pre-compaction usage: %+v", got)
 	}
-	got = contextDisplay(model, config.Config{}, "12345678", nil, nil)
+	got = contextDisplay(model, "12345678", nil, nil)
 	if got.Tokens != 0 || !got.Known {
 		t.Fatalf("fresh context is not empty: %+v", got)
 	}
@@ -174,9 +175,6 @@ func TestUnconfiguredContextUsesProviderDefault(t *testing.T) {
 		model, _, err := resolveModelSettings(defaultProviders(), configuration)
 		if err != nil {
 			t.Fatal(err)
-		}
-		if got := displayContextWindow(model, configuration); got != model.ContextWindow {
-			t.Fatalf("%s window = %d, want default %d", model.Provider, got, model.ContextWindow)
 		}
 		if model.ContextWindow <= 0 {
 			t.Fatal("lost fallback protection")
@@ -198,10 +196,40 @@ func TestCodexAndAPIDefaultContextWindowsDiffer(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			display := contextDisplay(model, cfg, "system", nil, nil)
+			display := contextDisplay(model, "system", nil, nil)
 			if model.ContextWindow != test.window || display.Window != test.window || !display.Known {
 				t.Fatalf("%s/%s: model window %d, display %+v", test.provider, modelID, model.ContextWindow, display)
 			}
 		}
 	}
+}
+
+// The status line and /usage show the current model's context_windows
+// override and follow the model the user switches to.
+func TestContextWindowOverrideFollowsSelectedModel(t *testing.T) {
+	t.Parallel()
+	configuration := config.Config{Provider: "openai-codex", Model: "gpt-5.6-terra", Paths: authTestPaths(t), ContextWindows: map[string]int64{
+		"openai-codex/gpt-5.6-terra": 500_000,
+		"openai-codex/gpt-5.6-luna":  400_000,
+	}}
+	model, options, err := resolveModelSettings(defaultProviders(), configuration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &interactiveSession{application: &application{}, configuration: configuration, model: model, options: options, providers: defaultProviders()}
+	assertWindow := func(want int64) {
+		t.Helper()
+		if got := s.RuntimeState().Context.Window; got != want {
+			t.Fatalf("status window = %d, want %d", got, want)
+		}
+		usage, err := s.ReadUsage(t.Context())
+		if err != nil || usage.Context.Window != want || usage.WindowSource != fmt.Sprintf("Context window: %d tokens (context_windows override)", want) {
+			t.Fatalf("/usage window = %d %q, %v; want %d", usage.Context.Window, usage.WindowSource, err, want)
+		}
+	}
+	assertWindow(500_000)
+	if _, err := s.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "model", Arguments: "gpt-5.6-luna"}); err != nil {
+		t.Fatal(err)
+	}
+	assertWindow(400_000)
 }

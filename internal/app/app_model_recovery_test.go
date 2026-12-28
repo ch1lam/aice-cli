@@ -21,7 +21,7 @@ func TestInteractiveUnavailableModelRequiresSelection(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			configuration := config.Config{Provider: "deepseek", Model: "removed-model", APIKeys: map[string]string{"deepseek": key}, Paths: authTestPaths(t)}
+			configuration := config.Config{Provider: "deepseek", Model: "removed-model", APIKeys: map[string]string{"deepseek": key}, Paths: authTestPaths(t), ContextWindows: map[string]int64{"deepseek/removed-model": 4096}}
 			service := &recordingModel{response: "done"}
 			constructions := 0
 			unblockSave := blockSettingsWrites(t, configuration.Paths)
@@ -36,6 +36,9 @@ func TestInteractiveUnavailableModelRequiresSelection(t *testing.T) {
 				},
 				runTUI: func(ctx context.Context, frontend interaction.Frontend, options tui.Options) error {
 					runner := frontend.Runner
+					if options.Context.Window != 4096 {
+						t.Fatalf("startup context window = %d, want the configured override", options.Context.Window)
+					}
 					if options.Model.ID != "removed-model" || !strings.Contains(options.StartupNotice, "/model") {
 						t.Fatalf("startup model/notice = %q/%q", options.Model.ID, options.StartupNotice)
 					}
