@@ -2,3 +2,5 @@
 /internal/deps/cua/release-manifest.json text eol=lf
 # CRLF breaks shell scripts, so keep them LF on every checkout.
 *.sh text eol=lf
+# gofmt's canonical form is LF; CRLF checkouts fail the gofmt check on Windows.
+*.go text eol=lf
