@@ -191,7 +191,7 @@ func TestInteractiveSelectionOverridesEnvironmentOnlyForThisInstance(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	runner := &interactiveSession{runtime: runtimeSnapshot{configuration: initial, model: model, options: options}, providers: defaultProviders(), application: &application{}}
+	runner := &interactiveSession{runtime: runtimeSnapshot{configuration: initial, model: model, options: options}, providers: defaultProviders(), application: fakeModelApplication()}
 	message, err := runner.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "model", Arguments: "selected-model"})
 	if err != nil || runner.runtime.configuration.Model != "selected-model" || initial.Model != "environment-model" || !strings.Contains(message, "next startup") {
 		t.Fatalf("runtime selection: %s / %v", message, err)

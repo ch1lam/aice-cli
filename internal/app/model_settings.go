@@ -11,9 +11,9 @@ import (
 	"github.com/ch1lam/aice-cli/internal/provider/codex"
 )
 
-// Model selection operations prepare, save, and publish under the caller's
-// settings reservation. They do not acquire a second reservation. The returned
-// flag reports whether startup sources override any preference saved here.
+// Model selection operations commit under the caller's settings reservation.
+// They do not acquire a second reservation. The returned flag reports whether
+// startup sources override any preference saved here.
 func (s *interactiveSession) selectProvider(ctx context.Context, value string) (overridden bool, err error) {
 	if !supportedProvider(s.providers, value) {
 		return false, fmt.Errorf(
@@ -22,8 +22,7 @@ func (s *interactiveSession) selectProvider(ctx context.Context, value string) (
 			strings.Join(knownProviders(s.providers), ", "),
 		)
 	}
-	settings := s.settingsSnapshot()
-	configuration := settings.configuration
+	configuration := s.settingsSnapshot().configuration
 	configuration.Provider = value
 	if value == string(codex.ProviderID) {
 		configuration.CodexCredentials, err = config.LoadCodexCredentials(configuration.Paths)
@@ -43,24 +42,25 @@ func (s *interactiveSession) selectProvider(ctx context.Context, value string) (
 		changes[config.SettingModel] = model.ID
 	}
 	configuration.Model = model.ID
-	loop, err := s.sessionLoop(configuration, settings.tools)
+	next, err := configuration.WithSettings(changes)
 	if err != nil {
 		return false, err
 	}
-	configuration, err = s.persistSettings(ctx, configuration, changes)
-	if err != nil {
+	next.Model = model.ID
+	// Unlike a model choice, a provider choice must be ready to run.
+	if !providerConfigured(s.providers, next) {
+		return false, credentialNotConfiguredError(s.providers, next)
+	}
+	if err := s.commitRuntime(next, runtimeChange{liftsMCPBlock: true}, saveSettings(ctx, next.Paths, changes)); err != nil {
 		return false, err
 	}
-	configuration.Model = model.ID
-	s.publishModel(configuration, model, loop)
-	return configuration.SavedValuesOverridden(changes), nil
+	return next.SavedValuesOverridden(changes), nil
 }
 
 func (s *interactiveSession) selectModel(ctx context.Context, value string) (overridden bool, err error) {
 	settings := s.settingsSnapshot()
 	providerID := activeProvider(settings.model, settings.configuration)
-	model, exists := modelForProvider(s.providers, providerID, value)
-	if !exists {
+	if _, exists := modelForProvider(s.providers, providerID, value); !exists {
 		return false, fmt.Errorf(
 			"app: unsupported model %q; available: %s",
 			value,
@@ -69,41 +69,34 @@ func (s *interactiveSession) selectModel(ctx context.Context, value string) (ove
 	}
 	configuration := settings.configuration
 	configuration.Model = value
-	loop := settings.loop
-	if settings.modelErr != nil && providerConfigured(s.providers, configuration) {
-		loop, err = s.sessionLoop(configuration, settings.tools)
-		if err != nil {
-			return false, err
-		}
-	}
 	changes := map[config.Setting]string{config.SettingModel: value}
-	configuration, err = s.persistSettings(ctx, configuration, changes)
+	next, err := configuration.WithSettings(changes)
 	if err != nil {
 		return false, err
 	}
-	s.publishModel(configuration, model, loop)
-	return configuration.SavedValuesOverridden(changes), nil
+	if err := s.commitRuntime(next, runtimeChange{liftsMCPBlock: true}, saveSettings(ctx, next.Paths, changes)); err != nil {
+		return false, err
+	}
+	return next.SavedValuesOverridden(changes), nil
 }
 
 func (s *interactiveSession) selectThinking(ctx context.Context, value string) (overridden bool, err error) {
 	level := llm.ThinkingLevel(value)
 	settings := s.settingsSnapshot()
-	_, options, err := resolveModelSettings(s.providers, config.Config{
+	if _, _, err := resolveModelSettings(s.providers, config.Config{
 		Provider: settings.configuration.Provider,
 		Model:    settings.model.ID,
 		Thinking: level,
-	})
-	if err != nil {
+	}); err != nil {
 		return false, err
 	}
 	changes := map[config.Setting]string{config.SettingThinking: value}
-	configuration, err := s.persistSettings(ctx, settings.configuration, changes)
+	next, err := settings.configuration.WithSettings(changes)
 	if err != nil {
 		return false, err
 	}
-	s.stateMu.Lock()
-	s.runtime.configuration = configuration
-	s.runtime.options.Thinking = options.Thinking
-	s.stateMu.Unlock()
-	return configuration.SavedValuesOverridden(changes), nil
+	if err := s.commitRuntime(next, runtimeChange{}, saveSettings(ctx, next.Paths, changes)); err != nil {
+		return false, err
+	}
+	return next.SavedValuesOverridden(changes), nil
 }

@@ -719,32 +719,14 @@ func (s *interactiveSession) addThroughput(tokens int64, span time.Duration) {
 	s.throughput.Duration += span
 }
 
-// clampedThinkingForModel re-clamps the requested reasoning level to a
-// model's capabilities. The requested level stays in the configuration so a
-// switch back to a model that supports it restores the original request.
-func clampedThinkingForModel(
-	model llm.Model,
-	requested llm.ThinkingLevel,
-) llm.ThinkingLevel {
-	if requested == llm.ThinkingLevelUnknown {
-		requested = llm.DefaultThinkingLevel
+// saveSettings saves changes to the user settings file when called.
+func saveSettings(ctx context.Context, paths config.Paths, changes map[config.Setting]string) func() error {
+	return func() error {
+		if err := config.SaveSettingsFile(ctx, paths, changes); err != nil {
+			return fmt.Errorf("app: save settings: %w", err)
+		}
+		return nil
 	}
-	return llm.ClampThinkingLevel(model, requested)
-}
-
-func (s *interactiveSession) persistSettings(
-	ctx context.Context,
-	current config.Config,
-	changes map[config.Setting]string,
-) (config.Config, error) {
-	next, err := current.WithSettings(changes)
-	if err != nil {
-		return config.Config{}, err
-	}
-	if err := config.SaveSettingsFile(ctx, current.Paths, changes); err != nil {
-		return config.Config{}, fmt.Errorf("app: save settings: %w", err)
-	}
-	return next, nil
 }
 
 const savedDefaultsOverrideNotice = "\nA flag, environment variable, or project setting overrides the saved defaults on the next startup. This Session uses your selection."

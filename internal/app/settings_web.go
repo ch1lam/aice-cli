@@ -261,16 +261,18 @@ func (s *interactiveSession) applyWebRequest(ctx context.Context, request intera
 	if s.application == nil {
 		return result, fmt.Errorf("application is required")
 	}
-	prepared, err := s.prepareWebSettings(candidate)
+	state, err := s.bindWebSettings(candidate)
 	if err != nil {
 		return result, err
 	}
 	result.Applies = interaction.SettingNextRun
-	if _, err := config.SaveWebPatch(ctx, current.Paths, patch); err != nil {
-		prepared.state.closeBackend()
+	err = s.commitRuntime(candidate, runtimeChange{web: &state}, func() error {
+		_, err := config.SaveWebPatch(ctx, current.Paths, patch)
+		return err
+	})
+	if err != nil {
 		return result, err
 	}
-	s.publishWebSettings(prepared)
 	result.Committed, result.Applied = true, true
 	return result, nil
 }

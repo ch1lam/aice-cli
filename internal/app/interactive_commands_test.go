@@ -857,7 +857,7 @@ func TestInteractiveSessionSlashCommandsPersistRuntimeSettings(t *testing.T) {
 			APIKeys:  map[string]string{"deepseek": "secret"},
 			Paths:    authTestPaths(t),
 		}},
-		application: &application{},
+		application: fakeModelApplication(),
 		providers:   defaultProviders(),
 	}
 

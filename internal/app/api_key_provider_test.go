@@ -56,7 +56,7 @@ func TestAPIKeyProviderModelSelectionAndMenus(t *testing.T) {
 			}
 			runner := &interactiveSession{
 				runtime:     runtimeSnapshot{model: model, options: options, configuration: configuration},
-				application: &application{},
+				application: fakeModelApplication(),
 				providers:   providers,
 			}
 			login := runner.loginProviderMenu()

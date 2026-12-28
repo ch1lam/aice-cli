@@ -109,60 +109,37 @@ func (s *interactiveSession) applySettingsReserved(ctx context.Context, request 
 			return result, err
 		}
 	}
-	current := s.settingsSnapshot()
-	candidate, err := current.configuration.WithPatch(patch)
+	candidate, err := s.settingsSnapshot().configuration.WithPatch(patch)
 	if err != nil {
 		return result, err
 	}
-	model, options, modelErr := resolveModelSettings(s.providers, candidate)
-	changesModel := false
-	for _, change := range request.Changes {
-		if change.ID == "provider" || change.ID == "model" || change.ID == "thinking" || change.ID == "context_windows" || strings.HasSuffix(change.ID, "_base_url") {
-			changesModel = true
-		}
-	}
-	if modelErr != nil && changesModel {
-		return result, modelErr
-	}
-	loop := current.loop
-	tools := current.tools
-	if shared && !providerConfigured(s.providers, candidate) {
-		loop = nil
-	}
-	if shared && modelErr == nil && s.application != nil && providerConfigured(s.providers, candidate) {
-		loop, err = s.sessionLoop(candidate, tools)
-		if err != nil {
-			return result, err
-		}
+	changesModel := slices.ContainsFunc(request.Changes, func(change interaction.SettingChange) bool {
+		return change.ID == "provider" || change.ID == "model" || change.ID == "thinking" || change.ID == "context_windows" || strings.HasSuffix(change.ID, "_base_url")
+	})
+	if _, _, err := resolveModelSettings(s.providers, candidate); err != nil && changesModel {
+		return result, err
 	}
 	changesMode := slices.ContainsFunc(request.Changes, func(change interaction.SettingChange) bool { return change.ID == "permission_mode" })
 	yolo := s.guardAdapter != nil && s.guardAdapter.yolo
 	if changesMode && yolo && candidate.PermissionMode == config.PermissionModeAuto {
 		return result, fmt.Errorf("--yolo cannot be combined with permission mode auto")
 	}
-	if err := config.SaveSettingsPatch(ctx, candidate.Paths, patch); err != nil {
+	// The Session's permission mode follows the saved one before the new
+	// runtime is published.
+	save := func() error {
+		if err := config.SaveSettingsPatch(ctx, candidate.Paths, patch); err != nil {
+			return err
+		}
+		result.Committed = true
+		if changesMode && s.guardAdapter != nil && s.guardAdapter.auto != nil {
+			return s.guardAdapter.setPermissionMode(candidate.PermissionMode)
+		}
+		return nil
+	}
+	if err := s.commitRuntime(candidate, runtimeChange{liftsMCPBlock: shared}, save); err != nil {
 		return result, err
 	}
-	result.Committed = true
-	if changesMode && s.guardAdapter != nil && s.guardAdapter.auto != nil {
-		if err := s.guardAdapter.setPermissionMode(candidate.PermissionMode); err != nil {
-			return result, err
-		}
-	}
-	s.stateMu.Lock()
-	s.runtime.configuration = candidate
-	if shared {
-		s.runtime.loop = loop
-		if modelErr == nil {
-			s.runtime.model = applyContextWindow(model, candidate)
-			s.runtime.options = options
-			s.runtime.modelErr = nil
-		}
-	}
-	s.stateMu.Unlock()
-	if shared {
-		result.Applied = true
-	}
+	result.Applied = shared
 	return result, nil
 }
 

@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ch1lam/aice-cli/internal/agent"
 	"github.com/ch1lam/aice-cli/internal/config"
 	"github.com/ch1lam/aice-cli/internal/interaction"
 	"github.com/ch1lam/aice-cli/internal/web"
@@ -147,19 +146,15 @@ func nextInstanceID(provider string, existing map[string]config.WebService) stri
 	}
 }
 
-// saveWebCredential updates the cached auth-store value once replacement commits.
+// saveWebCredential saves the credential and commits the configuration that
+// caches it; the bound web state keeps the credential it was built with.
 func (s *interactiveSession) saveWebCredential(ctx context.Context, paths config.Paths, id, secret string) error {
 	save := config.SaveWebCredentialFile
 	if s.application != nil && s.application.dependencies.saveWebCredential != nil {
 		save = s.application.dependencies.saveWebCredential
 	}
-	if err := save(ctx, paths, id, secret); err != nil {
-		return err
-	}
-	s.stateMu.Lock()
-	s.runtime.configuration = s.runtime.configuration.WithWebCredential(id, secret)
-	s.stateMu.Unlock()
-	return nil
+	next := s.settingsSnapshot().configuration.WithWebCredential(id, secret)
+	return s.commitRuntime(next, runtimeChange{}, func() error { return save(ctx, paths, id, secret) })
 }
 
 func (s *interactiveSession) webAddInstance(ctx context.Context, ui *interaction.AuthInteraction) (actionResult, error) {
@@ -387,8 +382,8 @@ func formatPriority(priority []string) string {
 	return strings.Join(priority, ", ")
 }
 
-// saveWeb persists one patch, publishes the new snapshot and rebinds the web
-// tools for the next run. A failed save leaves the current snapshot untouched.
+// saveWeb persists one patch and commits the web state it binds for the next
+// run. A failed save leaves the current runtime untouched.
 func (s *interactiveSession) saveWeb(ctx context.Context, patch config.WebPatch, message string) (actionResult, error) {
 	if s.application == nil {
 		return actionResult{}, fmt.Errorf("app: application is required")
@@ -398,16 +393,19 @@ func (s *interactiveSession) saveWeb(ctx context.Context, patch config.WebPatch,
 	if err != nil {
 		return actionResult{}, err
 	}
-	prepared, err := s.prepareWebSettings(candidate)
+	state, err := s.bindWebSettings(candidate)
 	if err != nil {
 		return actionResult{}, err
 	}
-	if _, err := config.SaveWebPatch(ctx, current.Paths, patch); err != nil {
-		prepared.state.closeBackend()
-		return actionResult{}, fmt.Errorf("app: save web settings; current Session unchanged: %w", err)
+	err = s.commitRuntime(candidate, runtimeChange{web: &state}, func() error {
+		if _, err := config.SaveWebPatch(ctx, current.Paths, patch); err != nil {
+			return fmt.Errorf("app: save web settings; current Session unchanged: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return actionResult{}, err
 	}
-	s.publishWebSettings(prepared)
-	state := s.settingsSnapshot().web
 	lines := []string{message, "Applies to the next response."}
 	if state.configErr != nil {
 		lines = append(lines, "Web search unavailable: "+state.configErr.Error())
@@ -420,53 +418,18 @@ func (s *interactiveSession) saveWeb(ctx context.Context, patch config.WebPatch,
 	return actionResult{output: strings.Join(lines, "\n"), committed: true, resourcesChanged: true}, nil
 }
 
-// preparedWeb owns replacement resources until publication or failed-save cleanup.
-type preparedWeb struct {
-	configuration config.Config
-	state         webState
-	tools         []agent.Tool
-	systemPrompt  string
-	loop          *agent.Loop
-}
-
-func (s *interactiveSession) prepareWebSettings(configuration config.Config) (preparedWeb, error) {
-	current := s.settingsSnapshot()
+// bindWebSettings binds the web state configuration selects. Unlike startup,
+// a Settings change fails rather than leave search or fetch misconfigured.
+// The returned state owns its backend until commitRuntime takes it.
+func (s *interactiveSession) bindWebSettings(configuration config.Config) (webState, error) {
 	state := bindWeb(s.application.webBackends(), configuration.Web)
 	if state.configErr != nil {
 		state.closeBackend()
-		return preparedWeb{}, fmt.Errorf("app: prepare web search: %w", state.configErr)
+		return webState{}, fmt.Errorf("app: prepare web search: %w", state.configErr)
 	}
 	if state.fetchErr != nil {
 		state.closeBackend()
-		return preparedWeb{}, fmt.Errorf("app: prepare web fetch: %w", state.fetchErr)
+		return webState{}, fmt.Errorf("app: prepare web fetch: %w", state.fetchErr)
 	}
-	tools, systemPrompt, err := s.sessionTools(configuration, state)
-	if err != nil {
-		state.closeBackend()
-		return preparedWeb{}, err
-	}
-	loop := current.loop
-	if current.modelErr == nil && providerConfigured(s.providers, configuration) {
-		loop, err = s.sessionLoop(configuration, tools)
-		if err != nil {
-			state.closeBackend()
-			return preparedWeb{}, err
-		}
-	}
-	return preparedWeb{configuration: configuration, state: state, tools: tools, systemPrompt: systemPrompt, loop: loop}, nil
-}
-
-func (s *interactiveSession) publishWebSettings(prepared preparedWeb) {
-	s.stateMu.Lock()
-	old := s.runtime.web
-	s.runtime.web = prepared.state
-	s.runtime.configuration = prepared.configuration
-	s.runtime.tools = prepared.tools
-	s.runtime.systemPrompt = prepared.systemPrompt
-	s.runtime.loop = prepared.loop
-	s.stateMu.Unlock()
-	if s.guard != nil {
-		s.guard.SetSearchTarget(prepared.state.searchTarget)
-	}
-	old.closeBackend()
+	return state, nil
 }

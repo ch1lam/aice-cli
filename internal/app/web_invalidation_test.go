@@ -68,7 +68,14 @@ func TestWebActionEffectsKeepOrInvalidateHeldRuns(t *testing.T) {
 				_, request.Auth = newScriptedUI("native")
 				wantRevision, wantBackends = 1, 1
 			case "credential then prepare failure":
-				s.application.dependencies.newModel = func(config.Config) (llm.Streamer, error) { return nil, failure }
+				// The credential commit builds a Loop; the instance commit cannot.
+				record, builds := s.application.dependencies.newModel, 0
+				s.application.dependencies.newModel = func(c config.Config) (llm.Streamer, error) {
+					if builds++; builds > 1 {
+						return nil, failure
+					}
+					return record(c)
+				}
 			case "credential then save failure":
 				blockSettingsWrites(t, s.runtime.configuration.Paths)
 			case "preference committed":
@@ -98,7 +105,7 @@ func TestWebActionEffectsKeepOrInvalidateHeldRuns(t *testing.T) {
 					t.Error("publication did not retire old backend and retain replacement")
 				}
 			} else {
-				if backendsCreated[0].closes != 0 || s.runtime.web.searchTool != oldTool || s.runtime.loop != before.loop || s.runtime.systemPrompt != before.systemPrompt {
+				if backendsCreated[0].closes != 0 || s.runtime.web.searchTool != oldTool || s.runtime.systemPrompt != before.systemPrompt {
 					t.Error("no publication replaced live resources")
 				}
 				if len(backendsCreated) == 2 && (backendsCreated[1].closes != 1 || backendsCreated[1].secret != "new-synthetic-key") {

@@ -139,31 +139,29 @@ func (s *interactiveSession) login(
 		return result, err
 	}
 	configuration.Model = model.ID
-	loop, err := s.sessionLoop(configuration, settings.tools)
-	if err != nil {
-		return result, err
-	}
 	path := ""
-	if !request.UseSavedCredential {
-		path, err = s.application.dependencies.saveAPIKey(provider, apiKey)
-		if err != nil {
-			return result, fmt.Errorf(
-				"app: save %s API key: %w",
-				providerLabel(s.providers, provider),
-				err,
-			)
-		}
-		result.committed = true
-	}
-
-	configuration, err = s.persistSettings(ctx, configuration, changes)
-	if err != nil {
+	save := func() error {
 		if !request.UseSavedCredential {
-			if path == "" {
-				return result, fmt.Errorf("credential saved, but preferences and current Session were not changed: %w", err)
+			saved, err := s.application.dependencies.saveAPIKey(provider, apiKey)
+			if err != nil {
+				return fmt.Errorf(
+					"app: save %s API key: %w",
+					providerLabel(s.providers, provider),
+					err,
+				)
 			}
-			return result, fmt.Errorf("credential saved to %s, but preferences and current Session were not changed: %w", path, err)
+			path, result.committed = saved, true
 		}
+		err := saveSettings(ctx, configuration.Paths, changes)()
+		if err == nil || request.UseSavedCredential {
+			return err
+		}
+		if path == "" {
+			return fmt.Errorf("credential saved, but preferences and current Session were not changed: %w", err)
+		}
+		return fmt.Errorf("credential saved to %s, but preferences and current Session were not changed: %w", path, err)
+	}
+	if err := s.commitRuntime(configuration, runtimeChange{liftsMCPBlock: true}, save); err != nil {
 		return result, err
 	}
 	defer func() {
@@ -171,7 +169,6 @@ func (s *interactiveSession) login(
 			result.output += savedOverrideNotice(configuration, changes)
 		}
 	}()
-	s.publishModel(configuration, model, loop)
 	result.committed, result.resourcesChanged = true, true
 	if request.UseSavedCredential {
 		result.output = fmt.Sprintf(

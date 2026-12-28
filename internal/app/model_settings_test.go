@@ -21,14 +21,13 @@ func TestModelSettingsEntryPoints(t *testing.T) {
 		name, field, input, provider, model string
 		requested, effective                llm.ThinkingLevel
 		changes                             map[config.Setting]string
-		rebuild                             bool
 		wantError                           string
 	}{
 		{
 			name: "provider fallback", field: "provider", input: "deepseek",
 			provider: "deepseek", model: deepseek.DefaultModel().ID,
 			requested: llm.ThinkingLevelXHigh, effective: llm.ThinkingLevelHigh,
-			changes: map[config.Setting]string{config.SettingProvider: "deepseek", config.SettingModel: deepseek.DefaultModel().ID}, rebuild: true,
+			changes: map[config.Setting]string{config.SettingProvider: "deepseek", config.SettingModel: deepseek.DefaultModel().ID},
 		},
 		{
 			name: "model preserves requested thinking", field: "model", input: opencode.DefaultModel().ID,
@@ -118,8 +117,9 @@ func TestModelSettingsEntryPoints(t *testing.T) {
 					if s.runtime.configuration.Provider != selection.provider || s.runtime.model.ID != selection.model || s.runtime.configuration.Model != selection.model || s.runtime.configuration.Thinking != selection.requested || s.runtime.options.Thinking != selection.effective {
 						t.Fatalf("selection = %s/%s requested=%s effective=%s", s.runtime.configuration.Provider, s.runtime.model.ID, s.runtime.configuration.Thinking, s.runtime.options.Thinking)
 					}
-					if (rebuilds == 1) != selection.rebuild || (s.runtime.loop != originalLoop) != selection.rebuild {
-						t.Fatalf("unexpected loop replacement: %d", rebuilds)
+					// Each selection publishes a Loop over the selected service.
+					if rebuilds != 1 || s.runtime.loop == originalLoop {
+						t.Fatalf("published Loop not built for the selection: %d builds", rebuilds)
 					}
 					if entry == "settings" {
 						if !result.Committed || !result.Applied || result.Revision != 1 {

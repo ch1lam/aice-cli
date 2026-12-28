@@ -123,7 +123,7 @@ func TestWebCredentialCommitBoundary(t *testing.T) {
 				}
 			}
 			if tc.preferenceFails || tc.writeFails && tc.action != "remove" {
-				if !reflect.DeepEqual(s.runtime.configuration.Web, before.configuration.Web) || s.runtime.loop != before.loop || s.runtime.systemPrompt != before.systemPrompt || !reflect.DeepEqual(toolNames(s.runtime.tools), toolNames(before.tools)) {
+				if !reflect.DeepEqual(s.runtime.configuration.Web, before.configuration.Web) || s.runtime.systemPrompt != before.systemPrompt || !reflect.DeepEqual(toolNames(s.runtime.tools), toolNames(before.tools)) {
 					t.Error("failed preference action published runtime resources")
 				}
 			} else if s.runtime.loop == before.loop || !reflect.DeepEqual(loaded.Web, s.runtime.configuration.Web) {

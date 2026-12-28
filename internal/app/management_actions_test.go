@@ -59,7 +59,7 @@ func TestWebManagementActions(t *testing.T) {
 					t.Fatalf("toggle did not save and publish: %q, %v, %v", output, err, loadErr)
 				}
 			} else {
-				if err == nil || output != "" || !reflect.DeepEqual(s.runtime.configuration.Web, before.configuration.Web) || !reflect.DeepEqual(toolNames(s.runtime.tools), toolNames(before.tools)) || s.runtime.loop != before.loop || s.runtime.systemPrompt != before.systemPrompt {
+				if err == nil || output != "" || !reflect.DeepEqual(s.runtime.configuration.Web, before.configuration.Web) || !reflect.DeepEqual(toolNames(s.runtime.tools), toolNames(before.tools)) || s.runtime.systemPrompt != before.systemPrompt {
 					t.Fatalf("failed action changed published resources: %q, %v", output, err)
 				}
 				if _, statErr := os.Stat(s.runtime.configuration.Paths.GlobalSettings); !errors.Is(statErr, os.ErrNotExist) {

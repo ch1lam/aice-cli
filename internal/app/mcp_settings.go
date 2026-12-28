@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/ch1lam/aice-cli/internal/agent"
 	"github.com/ch1lam/aice-cli/internal/config"
 	"github.com/ch1lam/aice-cli/internal/interaction"
 )
@@ -49,7 +48,7 @@ func (s *interactiveSession) runMCPSettings(ctx context.Context, revision *uint6
 	}
 	if op.Action == "reconnect" {
 		changed, resources = true, true
-		if err := s.publishMCPConfiguration(current, op.Key); err != nil {
+		if err := s.commitRuntime(current, runtimeChange{mcp: true, reconnect: []string{op.Key}}, nil); err != nil {
 			return result, err
 		}
 		owner = s.settingsSnapshot().mcp
@@ -63,15 +62,13 @@ func (s *interactiveSession) runMCPSettings(ctx context.Context, revision *uint6
 		if op.Action == "deny" {
 			// Publish the persisted decision even if writer cleanup failed. The
 			// active service is revoked without replacing a live Run's resources.
-			s.stateMu.Lock()
-			s.runtime.configuration = next
-			s.stateMu.Unlock()
+			err = errors.Join(err, s.commitRuntime(next, runtimeChange{}, nil))
 			if owner != nil {
 				err = errors.Join(err, owner.Revoke(op.Key))
 			}
 			result.Applied = true
 		} else {
-			applyErr := s.publishMCPConfiguration(next)
+			applyErr := s.commitRuntime(next, runtimeChange{mcp: true}, nil)
 			result.Applied = applyErr == nil
 			err = errors.Join(err, applyErr)
 		}
@@ -92,54 +89,6 @@ func (s *interactiveSession) runMCPSettings(ctx context.Context, revision *uint6
 		}
 	}
 	return result, err
-}
-
-// publishMCPConfiguration is called only under an idle resource reservation.
-// Only changed services lose transports and Session grants.
-func (s *interactiveSession) publishMCPConfiguration(next config.Config, reconnect ...string) error {
-	current := s.settingsSnapshot()
-	old := current.mcp
-	tools, prompt, err := s.sessionTools(next, current.web)
-	model, options, modelErr := resolveModelSettings(s.providers, next)
-	var loop *agent.Loop
-	if err == nil && s.application != nil && modelErr == nil && providerConfigured(s.providers, next) {
-		loop, err = s.sessionLoop(next, tools)
-	}
-	if err == nil && (s.guard == nil || s.guardAdapter == nil) {
-		err = fmt.Errorf("MCP Guard is unavailable")
-	}
-	owner := old
-	if old != nil {
-		// Even if model/prompt preparation failed, retire the changed capabilities
-		// so a saved narrower policy cannot leave old references executable.
-		cleanupErr, applyErr := old.reconfigure(next.MCP, reconnect...)
-		if cleanupErr != nil {
-			s.settingsWarning(fmt.Errorf("owned MCP connection cleanup failed"))
-		}
-		err = errors.Join(err, applyErr)
-	} else if err == nil {
-		if s.application != nil {
-			owner, err = s.application.newConfiguredMCPOwner(next, s.guard, s.guardAdapter.yolo)
-		} else {
-			err = fmt.Errorf("MCP application is unavailable")
-		}
-	}
-	s.stateMu.Lock()
-	s.runtime.configuration = next
-	if err == nil {
-		s.runtime.mcp, s.runtime.tools, s.runtime.systemPrompt, s.runtime.loop = owner, tools, prompt, loop
-		s.runtime.modelErr = modelErr
-		if modelErr == nil {
-			s.runtime.model, s.runtime.options = applyContextWindow(model, next), options
-		}
-	} else {
-		// A saved narrower policy must never leave the old executable runtime
-		// available. Unchanged connections remain owned; stop new runs until repair.
-		s.runtime.loop = nil
-		s.runtime.modelErr = fmt.Errorf("MCP runtime update failed; restart AICE: %w", err)
-	}
-	s.stateMu.Unlock()
-	return err
 }
 
 // mcpStatusDetails describes every service for /mcp output; the application

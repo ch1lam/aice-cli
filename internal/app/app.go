@@ -593,25 +593,6 @@ type runEnvironment struct {
 	frontend     runFrontend
 }
 
-// runtimeSnapshot is the settings-derived runtime of a run: the configuration
-// and everything derived from it. An interactive Session publishes one at a
-// time; a run, a side thread or a Settings read keeps the copy it took.
-type runtimeSnapshot struct {
-	configuration config.Config
-	// mcp and web are the resources their own settings replace; tools and
-	// systemPrompt are composed over them.
-	mcp          *mcpOwner
-	web          webState
-	tools        []agent.Tool
-	systemPrompt string
-	model        llm.Model
-	options      llm.StreamOptions
-	// modelErr blocks runs; loop is nil while it does or while no
-	// credential is configured.
-	modelErr error
-	loop     *agent.Loop
-}
-
 // runFrontend states what the frontend of a run can answer: Guard asks from
 // a connected user or client, and request_user_input questions. The question
 // tool is offered only when a frontend can answer it.
@@ -789,7 +770,6 @@ func (a *application) newInteractiveSession(
 	history []llm.AgentMessage,
 ) (*interactiveSession, error) {
 	runner := &interactiveSession{
-		runtime:       environment.runtimeSnapshot,
 		browserBin:    a.browserHelper(),
 		application:   a,
 		guard:         environment.guard,
@@ -818,16 +798,14 @@ func (a *application) newInteractiveSession(
 	runner.bindQuestionTool()
 	if err := bindImageReader(runner.workspace, tool.ReadOptions{
 		LookupImage: runner.lookupImage, CanReadImages: runner.canReadImages,
-	}, runner.baseTools, runner.runtime.tools); err != nil {
+	}, runner.baseTools, environment.tools); err != nil {
 		return nil, err
 	}
-	if environment.modelErr == nil && providerConfigured(a.dependencies.providers, environment.configuration) {
-		loop, err := runner.sessionLoop(environment.configuration, runner.runtime.tools)
-		if err != nil {
-			return nil, err
-		}
-		runner.runtime.loop = loop
+	runtime, err := runner.deriveRuntime(environment.configuration, environment.runtimeSnapshot)
+	if err != nil {
+		return nil, err
 	}
+	runner.runtime = runtime
 	return runner, nil
 }
 
@@ -842,22 +820,14 @@ func (a *application) loadConfiguredModel(inputs config.LoadOptions) (configured
 			err,
 		)
 	}
-	selectedModel, options, err := resolveModelSettings(
-		a.dependencies.providers,
-		configuration,
-	)
+	selectedModel, options, err := resolveRunModel(a.dependencies.providers, configuration)
 	if err != nil {
 		var unavailable *unavailableModelError
 		if !errors.As(err, &unavailable) {
 			return configuredModel{}, err
 		}
 		configuration.Provider = unavailable.provider
-		return configuredModel{
-			configuration: configuration,
-			model:         applyContextWindow(llm.Model{ID: unavailable.model, Provider: llm.ProviderID(unavailable.provider)}, configuration),
-			options:       llm.StreamOptions{Thinking: llm.ThinkingLevelOff},
-			modelErr:      err,
-		}, err
+		return configuredModel{configuration: configuration, model: selectedModel, options: options, modelErr: err}, err
 	}
 	configuration.Provider = string(selectedModel.Provider)
 	configuration.Model = selectedModel.ID
@@ -975,21 +945,6 @@ type interactiveSession struct {
 	sideClock   func() time.Time
 }
 
-// settingsSnapshot returns a copy of the published runtime: its tools, model
-// and options are the caller's own.
-func (s *interactiveSession) settingsSnapshot() runtimeSnapshot {
-	if s == nil {
-		return runtimeSnapshot{}
-	}
-	s.stateMu.RLock()
-	snapshot := s.runtime
-	s.stateMu.RUnlock()
-	snapshot.tools = append([]agent.Tool(nil), snapshot.tools...)
-	snapshot.model = snapshot.model.Clone()
-	snapshot.options = cloneStreamOptions(snapshot.options)
-	return snapshot
-}
-
 // frontend offers every Session capability to an interactive frontend;
 // generated titles only to one that set up titleUpdates to show them.
 func (s *interactiveSession) frontend() interaction.Frontend {
@@ -1073,44 +1028,4 @@ func (s *interactiveSession) AwaitCompletion(ctx context.Context) error {
 			return ctx.Err()
 		}
 	}
-}
-
-// sessionTools composes the Session base tools with web and optional
-// capabilities for configuration, and assembles the matching system prompt.
-func (s *interactiveSession) sessionTools(configuration config.Config, web webState) ([]agent.Tool, string, error) {
-	tools, err := composeTools(s.baseTools, web, configuration)
-	if err != nil {
-		return nil, "", err
-	}
-	prompt, err := assembleSystemPrompt(s.workspace, configuration, s.trustDecision, tools, s.skills)
-	if err != nil {
-		return nil, "", fmt.Errorf("app: rebuild system prompt: %w", err)
-	}
-	return tools, prompt, nil
-}
-
-// sessionLoop builds a Loop over tools that keeps the Session's
-// workspace-scoped Guard, its memory-only grants and its Ask handler.
-func (s *interactiveSession) sessionLoop(configuration config.Config, tools []agent.Tool) (*agent.Loop, error) {
-	if s == nil || s.application == nil {
-		return nil, fmt.Errorf("app: application is required")
-	}
-	return s.application.newAgentLoopWithOptions(
-		configuration,
-		tools,
-		agent.WithGuard(s.guardAdapter),
-		agent.WithGuardAskHandler(s.handleGuardAsk),
-	)
-}
-
-// publishModel switches configuration, model, thinking and loop in one
-// critical section, so a concurrent side snapshot freezes a consistent tuple.
-func (s *interactiveSession) publishModel(configuration config.Config, model llm.Model, loop *agent.Loop) {
-	s.stateMu.Lock()
-	defer s.stateMu.Unlock()
-	s.runtime.configuration = configuration
-	s.runtime.modelErr = nil
-	s.runtime.loop = loop
-	s.runtime.model = applyContextWindow(model, configuration)
-	s.runtime.options.Thinking = clampedThinkingForModel(model, configuration.Thinking)
 }
