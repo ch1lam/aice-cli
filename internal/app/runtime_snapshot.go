@@ -23,7 +23,8 @@ type runtimeSnapshot struct {
 	tools        []agent.Tool
 	systemPrompt string
 	// mcpErr is an MCP change that was saved but could not be published. It
-	// blocks runs over the capabilities it left behind; see runtimeChange.
+	// blocks runs over the capabilities it left behind until an MCP change
+	// succeeds.
 	mcpErr  error
 	model   llm.Model
 	options llm.StreamOptions
@@ -58,11 +59,6 @@ type runtimeChange struct {
 	// services named in reconnect.
 	mcp       bool
 	reconnect []string
-	// liftsMCPBlock lets a model, provider or credential selection, or a
-	// next-run Settings change that leaves a runnable model, run again over
-	// what a failed MCP change left. Every other change keeps runs blocked
-	// until an MCP change succeeds.
-	liftsMCPBlock bool
 }
 
 // commitRuntime is the one way the published runtime changes: it replaces it
@@ -77,10 +73,6 @@ func (s *interactiveSession) commitRuntime(configuration config.Config, change r
 	base := current
 	if change.mcp {
 		base.mcpErr = nil
-	} else if change.liftsMCPBlock {
-		if _, _, err := resolveModelSettings(s.providers, configuration); err == nil {
-			base.mcpErr = nil
-		}
 	}
 	var err error
 	if change.web != nil || change.mcp {

@@ -265,16 +265,12 @@ func TestSettingsChangesPublishWhatAFreshStartDerives(t *testing.T) {
 	}
 }
 
-// TestFailedMCPUpdateBlocksRunsUntilAModelOrMCPChange characterizes the
-// Session after an MCP change was saved but could not be published: runs stay
-// blocked until a model, provider or credential selection, a next-run model
-// Settings change, or a successful MCP change publishes a new runtime.
-// /thinking alone, restart settings, MCP deny and web changes keep the block.
-func TestFailedMCPUpdateBlocksRunsUntilAModelOrMCPChange(t *testing.T) {
-	resumes := map[string]bool{
-		"/model": true, "/provider": true, "/login with an API key": true,
-		"settings apply model selection": true, "settings apply next-run settings": true, "MCP add": true,
-	}
+// TestFailedMCPUpdateBlocksRunsUntilAnMCPChangeSucceeds pins the Session
+// after an MCP change was saved but could not be published: runs stay blocked
+// until an MCP change succeeds. Model, provider, credential, thinking, web,
+// Settings and MCP deny changes all keep the block.
+func TestFailedMCPUpdateBlocksRunsUntilAnMCPChangeSucceeds(t *testing.T) {
+	resumes := map[string]bool{"MCP add": true}
 	for _, entry := range settingsEntryPoints() {
 		if entry.name == "MCP deny" {
 			// Deny the service whose update was saved but not published.
@@ -303,6 +299,9 @@ func TestFailedMCPUpdateBlocksRunsUntilAModelOrMCPChange(t *testing.T) {
 				_, err = s.NewRun(ctx, interaction.RunInput{Prompt: "after"}, nil)
 				if resumed := err == nil; resumed != resumes[entry.name] {
 					t.Fatalf("runs resumed = %t, want %t (%v)", resumed, resumes[entry.name], err)
+				}
+				if err != nil && !strings.Contains(err.Error(), "MCP runtime update failed") {
+					t.Fatalf("NewRun after the change = %v, want the MCP block", err)
 				}
 			})
 		})

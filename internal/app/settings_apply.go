@@ -136,7 +136,7 @@ func (s *interactiveSession) applySettingsReserved(ctx context.Context, request 
 		}
 		return nil
 	}
-	if err := s.commitRuntime(candidate, runtimeChange{liftsMCPBlock: shared}, save); err != nil {
+	if err := s.commitRuntime(candidate, runtimeChange{}, save); err != nil {
 		return result, err
 	}
 	result.Applied = shared
