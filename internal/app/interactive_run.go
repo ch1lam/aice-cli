@@ -9,7 +9,6 @@ import (
 	"github.com/ch1lam/aice-cli/internal/agent"
 	"github.com/ch1lam/aice-cli/internal/interaction"
 	"github.com/ch1lam/aice-cli/internal/llm"
-	"github.com/ch1lam/aice-cli/internal/session"
 )
 
 type interactiveRun struct {
@@ -184,11 +183,7 @@ func (r *interactiveRun) Run(ctx context.Context) error {
 	r.mu.Lock()
 	r.model = snapshot.model
 	r.mu.Unlock()
-	configured := configuredModel{
-		configuration: snapshot.configuration,
-		model:         snapshot.model,
-		options:       snapshot.options,
-	}
+	configured := snapshot.configured()
 	ctx = withMCPConnectionApprover(ctx, r.session.approveMCPConnection(snapshot.configuration.Paths))
 	ctx = withMCPElicitor(ctx, r.session.elicitMCP)
 	ctx = withRunClassifier(ctx, r.session.application.autoClassifier(configured))
@@ -200,45 +195,21 @@ func (r *interactiveRun) Run(ctx context.Context) error {
 	if noticeTasks != nil {
 		r.session.tasks.DeliverNotice(noticeTasks)
 	}
-	ctx = withDelegation(ctx, &delegation{
-		parent: configured,
-		models: sync.OnceValues(func() (configuredModel, error) {
-			return resolveSubagentModel(r.session.providers, configured)
-		}),
-		newLoop: func(child configuredModel, tools []agent.Tool, guard agent.Guard) (*agent.Loop, error) {
-			return r.session.application.newRunLoop(child, tools, guard, r.session.runPolicy(child.configuration))
-		},
-		tasks: r.session.tasks,
-		compactor: func(store *session.Store, child *configuredModel) agent.HistoryCompactor {
-			return r.session.application.historyCompactor(store, child, nil)
-		},
-		tools:        snapshot.tools,
-		workspace:    r.session.workspace,
-		guard:        r.session.guardAdapter,
-		systemPrompt: snapshot.systemPrompt,
-		webSearch:    snapshot.web.webSearch(),
-		mcp:          scope.mcp,
-		store:        r.session.conversation.store,
-		sessionDir:   r.session.sessionDirectory(),
-		worktrees:    r.session.application.worktreeRoot(),
-		publish:      r.session.agentPublisher(),
-		describe:     r.session.toolDescriber(),
-	})
+	ctx = withDelegation(ctx, r.session.application.newDelegation(configured, snapshot.runtimeSnapshot, scope, r.session.sessionDirectory(),
+		r.session.tasks, r.session.workspace, r.session.guardAdapter, r.session.runPolicy(snapshot.configuration)))
 	observeTools, clearLoadedTools := r.session.beginMCPLoadedTools(scope.mcp.catalog)
 	defer clearLoadedTools()
 
 	// This run-local projection includes completed messages even while a tool
 	// group is not yet replay-safe for the conversation's side snapshots.
 	contextHistory := append([]llm.AgentMessage(nil), snapshot.history...)
-	input := scope.input(snapshot.model, snapshot.systemPrompt, snapshot.options, snapshot.history, r.prompt)
-	input.WebSearch = snapshot.web.webSearch()
+	input := scope.mainInput(snapshot.runtimeSnapshot, r.session.tasks, snapshot.history, r.prompt)
 	input.ObserveTools = observeTools
 	input.Steering = mailboxInputSource(r.mailbox.TakeSteering, "steering", snapshot.model)
 	// The run waits for its subagents, so one prompt's turn lasts until their
 	// reports are answered; the mailbox stays open meanwhile, and the wait
 	// seals it once the run ends.
 	input.FollowUp = mailboxInputSource(r.mailbox.TakeQueued, "follow-up", snapshot.model)
-	input.Notifications = taskNotifications(r.session.tasks)
 	input.AwaitInput = awaitSubagents(r.session.tasks, r.mailbox, input.FollowUp)
 	input.MessageRecorder = func(recordCtx context.Context, message llm.AgentMessage) error {
 		if err := r.session.conversation.recordMessage(recordCtx, snapshot.state, message); err != nil {

@@ -34,6 +34,11 @@ type runtimeSnapshot struct {
 	loop     *agent.Loop
 }
 
+// configured is the model this runtime runs on, without a service yet.
+func (r runtimeSnapshot) configured() configuredModel {
+	return configuredModel{configuration: r.configuration, model: r.model, options: r.options}
+}
+
 // settingsSnapshot returns a copy of the published runtime: its tools, model
 // and options are the caller's own.
 func (s *interactiveSession) settingsSnapshot() runtimeSnapshot {
@@ -191,8 +196,9 @@ func (s *interactiveSession) sessionLoop(configuration config.Config, tools []ag
 	return s.application.newRunLoop(configuredModel{configuration: configuration}, tools, s.guardAdapter, s.runPolicy(configuration))
 }
 
-// runPolicy is the Session's for the Loops of its runs: the person answers
-// Guard asks, and configuration sets the limits.
+// runPolicy is the Session's for its runs: the person answers Guard asks,
+// configuration sets the limits, and a frontend that follows subagents
+// receives them.
 func (s *interactiveSession) runPolicy(configuration config.Config) runPolicy {
-	return runPolicy{ask: s.handleGuardAsk, limits: runLimits(configuration)}
+	return runPolicy{ask: s.handleGuardAsk, limits: runLimits(configuration), publish: s.agentPublisher(), describe: s.toolDescriber()}
 }

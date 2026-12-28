@@ -7,8 +7,10 @@ import (
 
 	"github.com/ch1lam/aice-cli/internal/agent"
 	"github.com/ch1lam/aice-cli/internal/buildinfo"
+	"github.com/ch1lam/aice-cli/internal/interaction"
 	"github.com/ch1lam/aice-cli/internal/llm"
 	"github.com/ch1lam/aice-cli/internal/session"
+	"github.com/ch1lam/aice-cli/internal/tool"
 )
 
 // runScope holds the per-run bindings shared by Print and interactive main
@@ -57,13 +59,32 @@ func (r runScope) input(model llm.Model, systemPrompt string, options llm.Stream
 	}
 }
 
-// runPolicy is what a frontend decides for the Loops its runs build: who
-// answers their Guard asks and the limits they keep.
+// mainInput is input plus what every main run takes from its runtime and
+// background tasks: provider-hosted web search and task notifications.
+func (r runScope) mainInput(runtime runtimeSnapshot, tasks *tool.Tasks, history []llm.AgentMessage, prompt llm.UserMessage) agent.RunInput {
+	input := r.input(runtime.model, runtime.systemPrompt, runtime.options, history, prompt)
+	input.WebSearch = runtime.web.webSearch()
+	input.Notifications = taskNotifications(tasks)
+	return input
+}
+
+// runPolicy is what a frontend decides for its runs and their subagents:
+// who answers Guard asks, the limits every Loop keeps, how subagents get a
+// model service, and whether a frontend follows them.
 type runPolicy struct {
 	// ask answers Guard asks through a person; nil denies them, as in Print,
 	// which has no one to ask.
 	ask    agent.GuardAskHandler
 	limits agent.RunLimits
+	// shareChildService initializes the subagents' model when a run first
+	// resolves it, so every child shares its service and one that cannot be
+	// created fails the agent call before a child starts. Otherwise each
+	// child Loop creates its own service.
+	shareChildService bool
+	// publish delivers subagent runs to a frontend that follows them; nil
+	// when none does. describe projects their tool calls for it.
+	publish  func(context.Context, interaction.AgentUpdate)
+	describe toolDescriber
 }
 
 // newRunLoop builds a Loop on model under policy, creating the model's

@@ -7,11 +7,11 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/ch1lam/aice-cli/internal/agent"
 	"github.com/ch1lam/aice-cli/internal/guard"
-	"github.com/ch1lam/aice-cli/internal/interaction"
 	"github.com/ch1lam/aice-cli/internal/llm"
 	"github.com/ch1lam/aice-cli/internal/session"
 	"github.com/ch1lam/aice-cli/internal/tool"
@@ -63,15 +63,15 @@ var mcpToolsExcluded = map[string]bool{"tool_search": true, "mcp_resource_list":
 // that may outlive the run: it has no MCP binding, and its asks reach the
 // frontend labeled with its task.
 type delegation struct {
+	// runPolicy is the main run's: children's Loops keep its asks and
+	// limits, and reach the frontend it publishes to.
+	runPolicy
+	app *application
 	// models resolves the children's model once, on the first call that
 	// needs it, so a bad subagent_model fails only the agent call. A fork
 	// runs on parent, the main run's own model.
 	models func() (configuredModel, error)
 	parent configuredModel
-	// newLoop builds a child Loop on that model with the frontend's ask
-	// handler, if any.
-	newLoop   func(model configuredModel, tools []agent.Tool, guard agent.Guard) (*agent.Loop, error)
-	compactor func(store *session.Store, model *configuredModel) agent.HistoryCompactor
 	// tasks runs background children; nil leaves only synchronous ones.
 	tasks        *tool.Tasks
 	tools        []agent.Tool
@@ -89,10 +89,44 @@ type delegation struct {
 	// worktrees holds worktree children's checkouts; empty leaves every
 	// child in the parent's workspace.
 	worktrees string
-	// publish delivers children's runs to a frontend that follows them; nil
-	// when none does. describe projects their tool calls for it.
-	publish  func(context.Context, interaction.AgentUpdate)
-	describe toolDescriber
+}
+
+// newDelegation freezes a main run's settings for the subagents it starts:
+// parent is the run's model, runtime its frozen settings and scope its
+// Session and MCP binding. sessionDir holds child Sessions; empty keeps
+// them in memory.
+func (a *application) newDelegation(
+	parent configuredModel,
+	runtime runtimeSnapshot,
+	scope runScope,
+	sessionDir string,
+	tasks *tool.Tasks,
+	workspace *tool.Workspace,
+	guard *guardAdapter,
+	policy runPolicy,
+) *delegation {
+	return &delegation{
+		runPolicy: policy,
+		app:       a,
+		models: sync.OnceValues(func() (configuredModel, error) {
+			child, err := resolveSubagentModel(a.dependencies.providers, parent)
+			if err == nil && policy.shareChildService {
+				err = a.initializeConfiguredModel(&child)
+			}
+			return child, err
+		}),
+		parent:       parent,
+		tasks:        tasks,
+		tools:        runtime.tools,
+		workspace:    workspace,
+		guard:        guard,
+		systemPrompt: runtime.systemPrompt,
+		webSearch:    runtime.web.webSearch(),
+		mcp:          scope.mcp,
+		store:        scope.store,
+		sessionDir:   sessionDir,
+		worktrees:    a.worktreeRoot(),
+	}
 }
 
 type delegationKey struct{}
@@ -292,7 +326,7 @@ func (d *delegation) run(ctx context.Context, request tool.DelegateRequest, chil
 		res.Err = err
 		return res
 	}
-	loop, err := d.newLoop(model, tools, gate)
+	loop, err := d.app.newRunLoop(model, tools, gate, d.runPolicy)
 	if err != nil {
 		res.Err = err
 		return res
@@ -403,7 +437,7 @@ func (d *delegation) run(ctx context.Context, request tool.DelegateRequest, chil
 		}
 		return nil
 	}
-	input.Compactor = d.compactor(store, &model)
+	input.Compactor = d.app.historyCompactor(store, &model, nil)
 	result, err := loop.Run(ctx, input, events)
 	res.Usage = result.Usage
 	res.Err = err

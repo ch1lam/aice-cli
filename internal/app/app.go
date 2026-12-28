@@ -271,11 +271,7 @@ func (a *application) Print(
 	}
 	sink := newPrintSink(request.OutputFormat, output, diagnostics,
 		toolDescriber{guard: environment.guard, workspace: environment.workspace.PhysicalPath()})
-	configured := configuredModel{
-		configuration: environment.configuration,
-		model:         environment.model,
-		options:       environment.options,
-	}
+	configured := environment.configured()
 	if err := a.initializeConfiguredModel(&configured); err != nil {
 		return err
 	}
@@ -328,8 +324,9 @@ func (a *application) Print(
 	}, environment.tools); err != nil {
 		return err
 	}
-	// Print has no person to ask, for the main agent or a subagent.
-	policy := runPolicy{limits: autoRunLimits(configured.configuration, environment.guardAdapter.autoActive())}
+	// Print has no person to ask, for the main agent or a subagent, and its
+	// subagents share the model services it creates.
+	policy := runPolicy{limits: autoRunLimits(configured.configuration, environment.guardAdapter.autoActive()), shareChildService: true}
 	loop, err := a.newRunLoop(configured, environment.tools, environment.guardAdapter, policy)
 	if err != nil {
 		return err
@@ -354,38 +351,12 @@ func (a *application) Print(
 	if store != nil {
 		sessionDir = filepath.Join(environment.workspace.Path(), ".aice", "sessions")
 	}
-	ctx = withDelegation(ctx, &delegation{
-		parent: configured,
-		models: sync.OnceValues(func() (configuredModel, error) {
-			child, err := resolveSubagentModel(a.dependencies.providers, configured)
-			if err == nil {
-				err = a.initializeConfiguredModel(&child)
-			}
-			return child, err
-		}),
-		newLoop: func(child configuredModel, tools []agent.Tool, guard agent.Guard) (*agent.Loop, error) {
-			return a.newRunLoop(child, tools, guard, policy)
-		},
-		compactor: func(store *session.Store, child *configuredModel) agent.HistoryCompactor {
-			return a.historyCompactor(store, child, nil)
-		},
-		tasks:        environment.tasks,
-		tools:        environment.tools,
-		workspace:    environment.workspace,
-		guard:        environment.guardAdapter,
-		systemPrompt: environment.systemPrompt,
-		webSearch:    environment.web.webSearch(),
-		mcp:          scope.mcp,
-		store:        store,
-		sessionDir:   sessionDir,
-		worktrees:    a.worktreeRoot(),
-	})
+	ctx = withDelegation(ctx, a.newDelegation(configured, environment.runtimeSnapshot, scope, sessionDir,
+		environment.tasks, environment.workspace, environment.guardAdapter, policy))
 
-	runInput := scope.input(environment.model, environment.systemPrompt, environment.options, history, prompt)
-	runInput.WebSearch = environment.web.webSearch()
+	runInput := scope.mainInput(environment.runtimeSnapshot, environment.tasks, history, prompt)
 	runInput.Compactor = a.historyCompactor(store, &configured, sink.AddUsage)
 	runInput.MessageRecorder = recorder
-	runInput.Notifications = taskNotifications(environment.tasks)
 	runInput.AwaitInput = awaitSubagents(environment.tasks, nil, nil)
 	_, loopErr := loop.Run(ctx, runInput, func(eventCtx context.Context, event agent.AgentEvent) error {
 		// Subagent usage reaches the totals through the messages that record it.
