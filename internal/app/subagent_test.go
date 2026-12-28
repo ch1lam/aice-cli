@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -141,6 +142,73 @@ func (m *subagentModel) Stream(_ context.Context, request llm.Request) (llm.Stre
 		return call("delegate", "agent", map[string]any{"description": "find loader", "prompt": "find the config loader", "subagent_type": "explore", "run_in_background": false}), nil
 	}
 	return textEventStream(request.Model, "parent done", llm.Usage{InputTokens: 2, TotalTokens: 2}, llm.StopReasonStop), nil
+}
+
+// Print has no one to ask, so a subagent that auto mode keeps blocking stops
+// at the denial fuse, as the main agent does, and the parent goes on.
+func TestApplicationPrintSubagentStopsAtAutoModeFuse(t *testing.T) {
+	t.Parallel()
+	workspace := t.TempDir()
+	model := &blockedChildModel{}
+	command, err := newTestCommand(t, dependencies{
+		loadConfig: func(config.LoadOptions) (config.Config, error) {
+			return config.Config{APIKeys: map[string]string{"deepseek": "test-key"}, PermissionMode: config.PermissionModeAuto}, nil
+		},
+		newModel:    func(config.Config) (agent.Model, error) { return model, nil },
+		userHomeDir: func() (string, error) { return t.TempDir(), nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	output := new(bytes.Buffer)
+	command.SetOut(output)
+	command.SetArgs([]string{"--workspace", workspace, "--print", "create the files"})
+	if err := command.ExecuteContext(t.Context()); err != nil {
+		t.Fatalf("ExecuteContext() error = %v", err)
+	}
+	if output.String() != "parent done\n" || len(model.parent) != 2 || len(model.child) != autoBlockStreak {
+		t.Fatalf("output = %q after %d parent and %d child requests", output.String(), len(model.parent), len(model.child))
+	}
+	if result := requestToolResult(t, model.parent[1]); !result.IsError || !strings.Contains(result.Content[0].Text, "too many denied tool calls") {
+		t.Fatalf("parent result = %#v, want the child stopped by the fuse", result.Content)
+	}
+	if matches, _ := filepath.Glob(filepath.Join(workspace, "out*.txt")); len(matches) > 0 {
+		t.Fatalf("blocked commands ran: %v", matches)
+	}
+}
+
+// blockedChildModel delegates once to a child that runs a new command each
+// step. Tool-free side calls, the classifier's among them, get no verdict,
+// so auto mode blocks every command.
+type blockedChildModel struct {
+	mu            sync.Mutex
+	parent, child []llm.Request
+}
+
+func (m *blockedChildModel) Stream(_ context.Context, request llm.Request) (llm.Stream, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(request.Tools) == 0 {
+		return textEventStream(request.Model, "no verdict", llm.Usage{}, llm.StopReasonStop), nil
+	}
+	call := func(id, name string, arguments any) llm.Stream {
+		data, _ := json.Marshal(arguments)
+		return toolCallEventStream(request.Model, llm.ToolCall{ID: id, Name: name, Arguments: data})
+	}
+	if strings.Contains(request.SystemPrompt, "# Subagent") {
+		m.child = append(m.child, request)
+		// A child without the fuse would run on; end it so the test fails
+		// on the count instead of hanging.
+		if n := len(m.child); n <= autoBlockStreak+1 {
+			return call(fmt.Sprint("c", n), "bash", map[string]any{"command": fmt.Sprintf("touch out%d.txt", n), "description": "create a file"}), nil
+		}
+		return textEventStream(request.Model, "child ran on", llm.Usage{}, llm.StopReasonStop), nil
+	}
+	m.parent = append(m.parent, request)
+	if len(m.parent) == 1 {
+		return call("delegate", "agent", map[string]any{"description": "create files", "prompt": "create the files", "run_in_background": false}), nil
+	}
+	return textEventStream(request.Model, "parent done", llm.Usage{}, llm.StopReasonStop), nil
 }
 
 // Auto mode reviews a child call against the parent's user turns and the
