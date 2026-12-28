@@ -75,7 +75,7 @@ func webCommandSession(t *testing.T, backends *webBackends, settingsFile map[str
 		skills:        skill.Catalog{},
 		instructions:  instructions,
 	}
-	loop, err := app.newAgentLoopWithOptions(configuration, tools, agent.WithGuard(adapter))
+	loop, err := app.newRunLoop(configuredModel{configuration: configuration}, tools, adapter, runPolicy{limits: runLimits(configuration)})
 	if err != nil {
 		t.Fatal(err)
 	}

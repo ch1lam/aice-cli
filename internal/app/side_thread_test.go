@@ -68,9 +68,9 @@ func newSideHarness(
 	model := deepseek.DefaultModel()
 	model.ThinkingLevelMap = model.ThinkingLevelMap.Clone()
 	model.InputModalities = slices.Clone(model.InputModalities)
-	loop, err := harness.application.newAgentLoopWithOptions(configuration, nil)
+	loop, err := harness.application.newRunLoop(configuredModel{configuration: configuration}, nil, nil, runPolicy{limits: runLimits(configuration)})
 	if err != nil {
-		t.Fatalf("newAgentLoopWithOptions() error = %v", err)
+		t.Fatalf("newRunLoop() error = %v", err)
 	}
 	harness.session = &interactiveSession{
 		runtime:      runtimeSnapshot{loop: loop, model: model, options: llm.StreamOptions{Thinking: llm.ClampThinkingLevel(model, configuration.Thinking)}, configuration: configuration, systemPrompt: "side harness system prompt"},

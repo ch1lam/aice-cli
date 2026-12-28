@@ -206,8 +206,7 @@ func (r *interactiveRun) Run(ctx context.Context) error {
 			return resolveSubagentModel(r.session.providers, configured)
 		}),
 		newLoop: func(child configuredModel, tools []agent.Tool, guard agent.Guard) (*agent.Loop, error) {
-			return r.session.application.newAgentLoopWithOptions(child.configuration, tools,
-				agent.WithGuard(guard), agent.WithGuardAskHandler(r.session.handleGuardAsk))
+			return r.session.application.newRunLoop(child, tools, guard, r.session.runPolicy(child.configuration))
 		},
 		tasks: r.session.tasks,
 		compactor: func(store *session.Store, child *configuredModel) agent.HistoryCompactor {

@@ -328,9 +328,11 @@ func (a *application) Print(
 	}, environment.tools); err != nil {
 		return err
 	}
-	loop, err := agent.NewLoop(configured.service, environment.tools, agent.WithGuard(environment.guardAdapter), agent.WithRunLimits(autoRunLimits(configured.configuration, environment.guardAdapter.autoActive())))
+	// Print has no person to ask, for the main agent or a subagent.
+	policy := runPolicy{limits: autoRunLimits(configured.configuration, environment.guardAdapter.autoActive())}
+	loop, err := a.newRunLoop(configured, environment.tools, environment.guardAdapter, policy)
 	if err != nil {
-		return fmt.Errorf("app: create agent loop: %w", err)
+		return err
 	}
 
 	recorder := func(recordCtx context.Context, message llm.AgentMessage) error {
@@ -361,9 +363,8 @@ func (a *application) Print(
 			}
 			return child, err
 		}),
-		// Print has no person to ask, synchronous child or not.
 		newLoop: func(child configuredModel, tools []agent.Tool, guard agent.Guard) (*agent.Loop, error) {
-			return agent.NewLoop(child.service, tools, agent.WithGuard(guard), agent.WithRunLimits(autoRunLimits(configured.configuration, environment.guardAdapter.autoActive())))
+			return a.newRunLoop(child, tools, guard, policy)
 		},
 		compactor: func(store *session.Store, child *configuredModel) agent.HistoryCompactor {
 			return a.historyCompactor(store, child, nil)
@@ -867,29 +868,6 @@ func (a *application) initializeConfiguredModel(configured *configuredModel) err
 	}
 	configured.service = service
 	return nil
-}
-
-func (a *application) newAgentLoopWithOptions(
-	configuration config.Config,
-	tools []agent.Tool,
-	options ...agent.LoopOption,
-) (*agent.Loop, error) {
-	if !providerConfigured(a.dependencies.providers, configuration) {
-		return nil, credentialNotConfiguredError(
-			a.dependencies.providers,
-			configuration,
-		)
-	}
-	service, err := a.dependencies.newModel(configuration)
-	if err != nil {
-		return nil, fmt.Errorf("app: create model: %w", err)
-	}
-	options = append(options, agent.WithRunLimits(runLimits(configuration)))
-	loop, err := agent.NewLoop(service, tools, options...)
-	if err != nil {
-		return nil, fmt.Errorf("app: create agent loop: %w", err)
-	}
-	return loop, nil
 }
 
 type interactiveSession struct {

@@ -188,10 +188,11 @@ func (s *interactiveSession) sessionLoop(configuration config.Config, tools []ag
 	if s == nil || s.application == nil {
 		return nil, fmt.Errorf("app: application is required")
 	}
-	return s.application.newAgentLoopWithOptions(
-		configuration,
-		tools,
-		agent.WithGuard(s.guardAdapter),
-		agent.WithGuardAskHandler(s.handleGuardAsk),
-	)
+	return s.application.newRunLoop(configuredModel{configuration: configuration}, tools, s.guardAdapter, s.runPolicy(configuration))
+}
+
+// runPolicy is the Session's for the Loops of its runs: the person answers
+// Guard asks, and configuration sets the limits.
+func (s *interactiveSession) runPolicy(configuration config.Config) runPolicy {
+	return runPolicy{ask: s.handleGuardAsk, limits: runLimits(configuration)}
 }

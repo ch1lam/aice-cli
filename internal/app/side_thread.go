@@ -134,7 +134,7 @@ func (s *interactiveSession) CreateSideThread(
 	if settings.modelErr != nil {
 		return interaction.SideThread{}, nil, settings.modelErr
 	}
-	loop, err := s.application.newAgentLoopWithOptions(settings.configuration, nil)
+	loop, err := s.application.newRunLoop(configuredModel{configuration: settings.configuration}, nil, nil, runPolicy{limits: runLimits(settings.configuration)})
 	if err != nil {
 		return interaction.SideThread{}, nil, err
 	}

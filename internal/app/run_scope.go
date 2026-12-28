@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/ch1lam/aice-cli/internal/agent"
@@ -54,6 +55,28 @@ func (r runScope) input(model llm.Model, systemPrompt string, options llm.Stream
 		Options:          options,
 		RequestRecorder:  runConfigRecorder(r.store),
 	}
+}
+
+// runPolicy is what a frontend decides for the Loops its runs build: who
+// answers their Guard asks and the limits they keep.
+type runPolicy struct {
+	// ask answers Guard asks through a person; nil denies them, as in Print,
+	// which has no one to ask.
+	ask    agent.GuardAskHandler
+	limits agent.RunLimits
+}
+
+// newRunLoop builds a Loop on model under policy, creating the model's
+// service when it has none.
+func (a *application) newRunLoop(model configuredModel, tools []agent.Tool, guard agent.Guard, policy runPolicy) (*agent.Loop, error) {
+	if err := a.initializeConfiguredModel(&model); err != nil {
+		return nil, err
+	}
+	loop, err := agent.NewLoop(model.service, tools, agent.WithGuard(guard), agent.WithGuardAskHandler(policy.ask), agent.WithRunLimits(policy.limits))
+	if err != nil {
+		return nil, fmt.Errorf("app: create agent loop: %w", err)
+	}
+	return loop, nil
 }
 
 // runConfigRecorder persists each distinct request configuration before the
