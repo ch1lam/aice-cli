@@ -25,69 +25,73 @@ const (
 	projectAgentsBoundaryLabel = "Project guidance from %s:\n"
 )
 
-// assembleSystemPrompt resolves the effective system prompt for one trusted
-// run. The base comes from the project SYSTEM.md when trusted, then the global
-// SYSTEM.md, then the built-in default (which lists the available tools). The
-// project AGENTS.md is appended to the base when trusted, then
-// APPEND_SYSTEM.md using the same precedence so explicit instructions win.
-// A non-empty skill catalog is appended last as a name+description list so a
-// custom SYSTEM.md still receives it. Project files are only read when the
-// trust decision allows it; global user files are always eligible.
-func assembleSystemPrompt(
+// instructions is the instruction text a run reads from disk once, at
+// startup. system is the SYSTEM.md base, empty when the built-in default
+// applies; guidance holds AGENTS.md and APPEND_SYSTEM.md with their labels.
+type instructions struct {
+	system   string
+	guidance string
+}
+
+// readInstructions reads the instruction files for one run. The base comes
+// from the project SYSTEM.md when trusted, then the global SYSTEM.md. The
+// project AGENTS.md follows when trusted, then APPEND_SYSTEM.md using the same
+// precedence so explicit instructions win. Project files are only read when
+// the trust decision allows it; global user files are always eligible.
+func readInstructions(
 	workspace *tool.Workspace,
 	configuration config.Config,
 	decision trust.Decision,
-	tools []agent.Tool,
-	catalog skill.Catalog,
-) (string, error) {
+) (instructions, error) {
 	trusted := decision == trust.DecisionTrusted
-	base, err := resolvePromptBase(workspace, configuration, trusted, tools)
+	var read instructions
+	var err error
+	read.system, err = resolvePromptBase(workspace, configuration, trusted)
 	if err != nil {
-		return "", err
+		return instructions{}, err
 	}
 	agentsContent, agentsPath, _, err := readProjectPromptWithPath(workspace, trust.AgentsFile, trusted)
 	if err != nil {
-		return "", err
+		return instructions{}, err
 	}
 	if agentsContent != "" {
-		base += "\n\n" + fmt.Sprintf(projectAgentsBoundaryLabel, agentsPath) + agentsContent
+		read.guidance += "\n\n" + fmt.Sprintf(projectAgentsBoundaryLabel, agentsPath) + agentsContent
 	}
 	appendContent, appendPath, err := resolvePromptAppend(workspace, configuration, trusted)
 	if err != nil {
-		return "", err
+		return instructions{}, err
 	}
 	if appendContent != "" {
-		base += "\n\n" + fmt.Sprintf(projectAppendBoundaryLabel, appendPath) + appendContent
+		read.guidance += "\n\n" + fmt.Sprintf(projectAppendBoundaryLabel, appendPath) + appendContent
 	}
-	return appendSkillsPrompt(base, catalog), nil
+	return read, nil
 }
 
-// resolvePromptBase picks the base system prompt following Pi's SYSTEM.md
-// discovery: project when trusted, then global, then the built-in default.
+// systemPrompt composes the system prompt over tools: the base, or the
+// built-in default that lists the tools, then the guidance. A non-empty skill
+// catalog is appended last as a name+description list so a custom SYSTEM.md
+// still receives it.
+func (i instructions) systemPrompt(tools []agent.Tool, workspace *tool.Workspace, catalog skill.Catalog) string {
+	base := i.system
+	if base == "" {
+		base = buildDefaultSystemPrompt(tools, workspace.Path())
+	}
+	return appendSkillsPrompt(base+i.guidance, catalog)
+}
+
+// resolvePromptBase reads the base system prompt following Pi's SYSTEM.md
+// discovery: project when trusted, then global. Neither present yields "".
 func resolvePromptBase(
 	workspace *tool.Workspace,
 	configuration config.Config,
 	trusted bool,
-	tools []agent.Tool,
 ) (string, error) {
 	content, ok, err := readProjectPrompt(workspace, trust.SystemFile, trusted)
-	if err != nil {
-		return "", err
+	if err != nil || ok {
+		return content, err
 	}
-	if ok {
-		return content, nil
-	}
-	content, ok, err = readGlobalPrompt(
-		configuration,
-		globalSystemPromptFile,
-	)
-	if err != nil {
-		return "", err
-	}
-	if ok {
-		return content, nil
-	}
-	return buildDefaultSystemPrompt(tools, workspace.Path()), nil
+	content, _, err = readGlobalPrompt(configuration, globalSystemPromptFile)
+	return content, err
 }
 
 // resolvePromptAppend picks the appended project instructions following Pi's

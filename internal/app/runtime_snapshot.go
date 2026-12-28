@@ -51,7 +51,7 @@ func (s *interactiveSession) settingsSnapshot() runtimeSnapshot {
 
 // runtimeChange is what a settings commit replaces besides the configuration.
 // Only the settings that own a resource replace it, and only then are tools
-// and the system prompt recomposed and the instruction files reread.
+// and the system prompt recomposed, from the instructions read at startup.
 type runtimeChange struct {
 	// web is the state a web setting bound; nil keeps the published one.
 	web *webState
@@ -172,17 +172,14 @@ func (s *interactiveSession) reconfigureMCP(owner *mcpOwner, configuration confi
 }
 
 // sessionTools composes the Session base tools with web and optional
-// capabilities for configuration, and assembles the matching system prompt.
+// capabilities for configuration, and the system prompt over them from the
+// instructions read at startup.
 func (s *interactiveSession) sessionTools(configuration config.Config, web webState) ([]agent.Tool, string, error) {
 	tools, err := composeTools(s.baseTools, web, configuration)
 	if err != nil {
 		return nil, "", err
 	}
-	prompt, err := assembleSystemPrompt(s.workspace, configuration, s.trustDecision, tools, s.skills)
-	if err != nil {
-		return nil, "", fmt.Errorf("app: rebuild system prompt: %w", err)
-	}
-	return tools, prompt, nil
+	return tools, s.instructions.systemPrompt(tools, s.workspace, s.skills), nil
 }
 
 // sessionLoop builds a Loop over tools that keeps the Session's

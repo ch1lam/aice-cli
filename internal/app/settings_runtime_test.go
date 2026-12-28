@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -306,6 +308,40 @@ func TestFailedMCPUpdateBlocksRunsUntilAnMCPChangeSucceeds(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestSettingsChangesKeepStartupInstructions pins that instruction files are
+// read once, at startup: settings changes recompose the system prompt over
+// the new tools from the instruction text read then, not from the files.
+func TestSettingsChangesKeepStartupInstructions(t *testing.T) {
+	f := newRuntimeFixture(t)
+	instructions := filepath.Join(filepath.Dir(f.paths.GlobalSettings), "APPEND_SYSTEM.md")
+	if err := os.WriteFile(instructions, []byte("startup instructions"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.start(func(ctx context.Context, s *interactiveSession) {
+		before := observeRuntime(ctx, t, s, f.recorder).request.SystemPrompt
+		if !strings.Contains(before, "startup instructions") || !strings.Contains(before, "- web_fetch:") {
+			t.Fatalf("startup system prompt lacks its instructions or web_fetch:\n%s", before)
+		}
+		if err := os.WriteFile(instructions, []byte("edited instructions"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range settingsEntryPoints() {
+			if entry.name == "MCP add" || entry.name == "/web toggle" {
+				if err := entry.change(ctx, t, s); err != nil {
+					t.Fatalf("%s: %v", entry.name, err)
+				}
+			}
+		}
+		after := observeRuntime(ctx, t, s, f.recorder).request.SystemPrompt
+		if !strings.Contains(after, "startup instructions") || strings.Contains(after, "edited instructions") {
+			t.Fatalf("system prompt after settings changes does not carry the startup instructions:\n%s", after)
+		}
+		if strings.Contains(after, "- web_fetch:") {
+			t.Fatalf("system prompt after turning web fetch off still lists web_fetch:\n%s", after)
+		}
+	})
 }
 
 // runtimeDifferences lists what differs between two observations. Request

@@ -143,22 +143,17 @@ func TestAppendSkillTool(t *testing.T) {
 	}
 }
 
-func TestAssembleSystemPromptSkills(t *testing.T) {
+func TestSystemPromptSkills(t *testing.T) {
 	t.Parallel()
 
 	t.Run("empty catalog omits section", func(t *testing.T) {
 		t.Parallel()
 		workspace := testWorkspace(t, t.TempDir())
-		prompt, err := assembleSystemPrompt(
-			workspace,
-			trustTestConfig(trustTestPaths(t)),
-			trust.DecisionUntrusted,
-			testBuiltInTools(t, workspace),
-			skill.Catalog{},
-		)
+		instructions, err := readInstructions(workspace, trustTestConfig(trustTestPaths(t)), trust.DecisionUntrusted)
 		if err != nil {
-			t.Fatalf("assembleSystemPrompt() error = %v", err)
+			t.Fatalf("readInstructions() error = %v", err)
 		}
+		prompt := instructions.systemPrompt(testBuiltInTools(t, workspace), workspace, skill.Catalog{})
 		if strings.Contains(prompt, "Available Agent Skills:") {
 			t.Fatalf("empty catalog injected skills section: %q", prompt)
 		}
@@ -169,16 +164,11 @@ func TestAssembleSystemPromptSkills(t *testing.T) {
 		workspace := testWorkspace(t, t.TempDir())
 		paths := trustTestPaths(t)
 		writeAppFile(t, filepath.Dir(paths.GlobalSettings), "SYSTEM.md", "custom global base")
-		prompt, err := assembleSystemPrompt(
-			workspace,
-			trustTestConfig(paths),
-			trust.DecisionUntrusted,
-			testBuiltInTools(t, workspace),
-			builtinSkillCatalog(t),
-		)
+		instructions, err := readInstructions(workspace, trustTestConfig(paths), trust.DecisionUntrusted)
 		if err != nil {
-			t.Fatalf("assembleSystemPrompt() error = %v", err)
+			t.Fatalf("readInstructions() error = %v", err)
 		}
+		prompt := instructions.systemPrompt(testBuiltInTools(t, workspace), workspace, builtinSkillCatalog(t))
 		if !strings.HasPrefix(prompt, "custom global base\n\nAvailable Agent Skills:") {
 			t.Fatalf("prompt = %q, want custom base then skills list", prompt)
 		}

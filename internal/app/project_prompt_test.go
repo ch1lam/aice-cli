@@ -690,18 +690,12 @@ func (a *application) resolveProjectContext(
 	if err != nil {
 		return projectContext{}, err
 	}
-	systemPrompt, err := assembleSystemPrompt(
-		workspace,
-		configuration,
-		resolution.Decision,
-		tools,
-		skill.Catalog{},
-	)
+	instructions, err := readInstructions(workspace, configuration, resolution.Decision)
 	if err != nil {
 		return projectContext{}, err
 	}
 	return projectContext{
-		systemPrompt: systemPrompt,
+		systemPrompt: instructions.systemPrompt(tools, workspace, skill.Catalog{}),
 		trust:        resolution,
 	}, nil
 }

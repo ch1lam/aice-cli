@@ -56,10 +56,11 @@ func webCommandSession(t *testing.T, backends *webBackends, settingsFile map[str
 	state := bindWeb(*backends, configuration.Web)
 	g.SetSearchTarget(state.searchTarget)
 	tools := append(append([]agent.Tool(nil), base...), state.tools()...)
-	prompt, err := assembleSystemPrompt(workspace, configuration, trust.DecisionUntrusted, tools, skill.Catalog{})
+	instructions, err := readInstructions(workspace, configuration, trust.DecisionUntrusted)
 	if err != nil {
 		t.Fatal(err)
 	}
+	prompt := instructions.systemPrompt(tools, workspace, skill.Catalog{})
 	s := &interactiveSession{
 		runtime:       runtimeSnapshot{configuration: configuration, tools: tools, web: state, systemPrompt: prompt},
 		application:   app,
@@ -72,6 +73,7 @@ func webCommandSession(t *testing.T, backends *webBackends, settingsFile map[str
 		trustDecision: trust.DecisionUntrusted,
 		providers:     defaultProviders(),
 		skills:        skill.Catalog{},
+		instructions:  instructions,
 	}
 	loop, err := app.newAgentLoopWithOptions(configuration, tools, agent.WithGuard(adapter))
 	if err != nil {

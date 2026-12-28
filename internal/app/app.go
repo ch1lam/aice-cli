@@ -584,9 +584,12 @@ type runEnvironment struct {
 	// together when startup or Settings publishes a tool/prompt snapshot.
 	baseTools []agent.Tool
 	// tasks may be nil; its owner closes it when the environment ends.
-	tasks        *tool.Tasks
-	skills       skill.Catalog
-	skillDiags   []skill.Diagnostic
+	tasks      *tool.Tasks
+	skills     skill.Catalog
+	skillDiags []skill.Diagnostic
+	// instructions is the instruction text read at startup; settings
+	// changes compose the system prompt from it without rereading files.
+	instructions instructions
 	trust        trust.Resolution
 	guard        *guard.Guard
 	guardAdapter *guardAdapter
@@ -700,13 +703,7 @@ func (a *application) prepareRunEnvironment(
 	if err != nil {
 		return nil, err
 	}
-	systemPrompt, err := assembleSystemPrompt(
-		workspace,
-		configured.configuration,
-		resolution.Decision,
-		tools,
-		discovery.catalog,
-	)
+	instructions, err := readInstructions(workspace, configured.configuration, resolution.Decision)
 	if err != nil {
 		return nil, err
 	}
@@ -744,7 +741,7 @@ func (a *application) prepareRunEnvironment(
 			mcp:           mcpState,
 			web:           webState,
 			tools:         tools,
-			systemPrompt:  systemPrompt,
+			systemPrompt:  instructions.systemPrompt(tools, workspace, discovery.catalog),
 			model:         configured.model,
 			options:       configured.options,
 			modelErr:      configured.modelErr,
@@ -754,6 +751,7 @@ func (a *application) prepareRunEnvironment(
 		tasks:        tasks,
 		skills:       discovery.catalog,
 		skillDiags:   discovery.diags,
+		instructions: instructions,
 		trust:        resolution,
 		guard:        g,
 		guardAdapter: adapter,
@@ -781,6 +779,7 @@ func (a *application) newInteractiveSession(
 		desktop:       a.newDesktopPreset(environment.configuration),
 		skills:        environment.skills,
 		skillDiags:    environment.skillDiags,
+		instructions:  environment.instructions,
 		trustStore:    trust.NewStore(environment.configuration.Paths.GlobalTrust),
 		workspace:     environment.workspace,
 		workspacePath: environment.workspace.PhysicalPath(),
@@ -908,6 +907,7 @@ type interactiveSession struct {
 	desktop        *desktopPreset
 	skills         skill.Catalog
 	skillDiags     []skill.Diagnostic
+	instructions   instructions
 	trustStore     *trust.Store
 	workspace      *tool.Workspace
 	workspacePath  string
