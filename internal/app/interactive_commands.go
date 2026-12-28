@@ -549,7 +549,7 @@ func (s *interactiveSession) slashNew(
 	s.conversation.historySyncMu.Lock()
 	defer s.conversation.historySyncMu.Unlock()
 	previous := s.conversation.installStore(nil, nil, "", false)
-	reportErr := s.resetSessionScope(ctx, previous, llm.Usage{}, &interaction.Transcript{})
+	reportErr := s.resetSessionScope(ctx, previous, &interaction.Transcript{})
 	if previous == nil {
 		return "Started new session", nil
 	}
@@ -696,19 +696,11 @@ func (s *interactiveSession) RuntimeState() interaction.RuntimeState {
 	return state
 }
 
+// usageSnapshot is the usage the current Session recorded. Without a Session
+// there is none: Store.Usage reports zero for a nil Store.
 func (s *interactiveSession) usageSnapshot() interaction.DisplayUsage {
-	var total *llm.Usage
-	if store := s.conversation.currentStore(); store != nil {
-		if summary, err := store.Usage(); err == nil {
-			total = &summary.Total
-		}
-	}
-	s.stateMu.Lock()
-	defer s.stateMu.Unlock()
-	if total != nil {
-		s.totalUsage = *total
-	}
-	return newDisplayUsage(s.totalUsage)
+	summary, _ := s.conversation.currentStore().Usage()
+	return newDisplayUsage(summary.Total)
 }
 
 // currentThroughput is the measured main-run generation so far.

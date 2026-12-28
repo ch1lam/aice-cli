@@ -20,50 +20,50 @@ func prepareSession(
 	ctx context.Context,
 	workspace *tool.Workspace,
 	requestedPath string,
-) (*session.Store, []llm.AgentMessage, llm.Usage, error) {
+) (*session.Store, []llm.AgentMessage, error) {
 	if workspace == nil {
-		return nil, nil, llm.Usage{}, fmt.Errorf("app: workspace is required")
+		return nil, nil, fmt.Errorf("app: workspace is required")
 	}
 	if requestedPath == "" {
-		return nil, nil, llm.Usage{}, nil
+		return nil, nil, nil
 	}
 
 	store, snapshot, err := openExistingSession(ctx, workspace, requestedPath)
 	if err == nil {
 		if recoveryErr := store.RecoverInterrupted(ctx); recoveryErr != nil {
-			return nil, nil, llm.Usage{}, errors.Join(recoveryErr, store.Close())
+			return nil, nil, errors.Join(recoveryErr, store.Close())
 		}
 		snapshot, err = store.Snapshot()
 		if err != nil {
-			return nil, nil, llm.Usage{}, errors.Join(err, store.Close())
+			return nil, nil, errors.Join(err, store.Close())
 		}
 		history, historyErr := sessionHistory(snapshot)
 		if historyErr != nil {
-			return nil, nil, llm.Usage{}, errors.Join(
+			return nil, nil, errors.Join(
 				historyErr,
 				store.Close(),
 			)
 		}
-		return store, history, session.TotalUsage(snapshot), nil
+		return store, history, nil
 	}
 	if !errors.Is(err, os.ErrNotExist) {
-		return nil, nil, llm.Usage{}, err
+		return nil, nil, err
 	}
 
 	path, err := resolveSessionPath(requestedPath)
 	if err != nil {
-		return nil, nil, llm.Usage{}, err
+		return nil, nil, err
 	}
 
 	id, err := session.NewID()
 	if err != nil {
-		return nil, nil, llm.Usage{}, fmt.Errorf(
+		return nil, nil, fmt.Errorf(
 			"app: generate session id: %w",
 			err,
 		)
 	}
 	store, err = createSession(ctx, path, id, workspace.Path())
-	return store, nil, llm.Usage{}, err
+	return store, nil, err
 }
 
 // createDefaultSession creates a fresh session file under the workspace.

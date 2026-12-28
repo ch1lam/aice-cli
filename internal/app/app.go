@@ -280,7 +280,7 @@ func (a *application) Print(
 		return err
 	}
 
-	store, history, _, err := prepareSession(
+	store, history, err := prepareSession(
 		ctx,
 		environment.workspace,
 		request.Session,
@@ -476,7 +476,7 @@ func (a *application) Interactive(
 		}
 		returnErr = errors.Join(returnErr, owner.Close())
 	}()
-	store, history, usage, err := prepareSession(
+	store, history, err := prepareSession(
 		ctx,
 		environment.workspace,
 		request.Session,
@@ -485,7 +485,7 @@ func (a *application) Interactive(
 		return err
 	}
 
-	runner, err = a.newInteractiveSession(environment, store, history, usage)
+	runner, err = a.newInteractiveSession(environment, store, history)
 	if err != nil {
 		return errors.Join(err, store.Close())
 	}
@@ -535,7 +535,7 @@ func (a *application) Interactive(
 			a.dependencies.providers,
 			environment.configuration,
 		),
-		Usage:            newDisplayUsage(usage),
+		Usage:            runner.usageSnapshot(),
 		Context:          runner.contextSnapshot(),
 		WorkingDirectory: environment.workspace.Path(),
 		Version:          buildinfo.Version,
@@ -779,7 +779,6 @@ func (a *application) newInteractiveSession(
 	environment *runEnvironment,
 	store *session.Store,
 	history []llm.AgentMessage,
-	usage llm.Usage,
 ) (*interactiveSession, error) {
 	runner := &interactiveSession{
 		mcp:           environment.mcp,
@@ -807,7 +806,6 @@ func (a *application) newInteractiveSession(
 		trustDecision: environment.trust.Decision,
 		trustSource:   environment.trust.Source,
 		providers:     a.dependencies.providers,
-		totalUsage:    usage,
 		titleModel:    a.titleModel,
 	}
 	if environment.frontend.questions {
@@ -952,7 +950,6 @@ type interactiveSession struct {
 	trustDecision  trust.Decision
 	trustSource    trust.Source
 	providers      []provider.Provider
-	totalUsage     llm.Usage
 	throughput     interaction.DisplayThroughput
 	sessionChanged bool
 	transcript     *interaction.Transcript

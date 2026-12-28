@@ -164,7 +164,7 @@ func TestUnsupportedSessionGuidancePreservesHistory(t *testing.T) {
 			checkGuidance(items[0].Problem)
 			_, previewErr := s.PreviewSession(t.Context(), "unsupported", "")
 			_, resumeErr := s.slashResume(t.Context(), interaction.CommandRequest{Arguments: "unsupported"})
-			_, _, _, startupErr := prepareSession(t.Context(), s.workspace, path)
+			_, _, startupErr := prepareSession(t.Context(), s.workspace, path)
 			for _, err := range []error{previewErr, resumeErr, startupErr} {
 				if !errors.Is(err, session.ErrUnsupportedVersion) || errors.Is(err, session.ErrCorrupt) {
 					t.Fatalf("misclassified error: %v", err)
@@ -254,5 +254,31 @@ func TestSessionResumePreservesCurrentOnFailureAndRestoresSources(t *testing.T) 
 	current, _ := s.conversation.store.Snapshot()
 	if current.Messages[2].ParentID != "compact" {
 		t.Fatal("continued on wrong leaf")
+	}
+}
+
+// The status line shows the usage the current Session recorded: none after
+// /new, and the resumed Session's totals after /resume.
+func TestRuntimeUsageFollowsCurrentSession(t *testing.T) {
+	t.Parallel()
+	s := browserHarness(t)
+	s.conversation.store = browserFixture(t, s, "current", "Question", "Answer", 100)
+	browserFixture(t, s, "target", "Other question", "Other answer", 200).Close()
+	recorded := interaction.DisplayUsage{InputTokens: 10, OutputTokens: 2}
+	if got := s.RuntimeState().Usage; got != recorded {
+		t.Fatalf("usage before /new = %+v, want %+v", got, recorded)
+	}
+	if _, err := s.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "new"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.RuntimeState().Usage; got != (interaction.DisplayUsage{}) {
+		t.Fatalf("usage after /new = %+v, want none", got)
+	}
+	if _, err := s.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "resume", Arguments: "target"}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.conversation.store.Close() })
+	if got := s.RuntimeState().Usage; got != recorded {
+		t.Fatalf("usage after /resume = %+v, want %+v", got, recorded)
 	}
 }

@@ -36,11 +36,11 @@ func (a *application) ServeACP(ctx context.Context, request cli.ACPRequest) (ret
 	if !providerConfigured(a.dependencies.providers, environment.configuration) {
 		return credentialNotConfiguredError(a.dependencies.providers, environment.configuration)
 	}
-	store, history, usage, err := prepareSession(ctx, environment.workspace, request.Session)
+	store, history, err := prepareSession(ctx, environment.workspace, request.Session)
 	if err != nil {
 		return err
 	}
-	runner, err := a.newInteractiveSession(environment, store, history, usage)
+	runner, err := a.newInteractiveSession(environment, store, history)
 	if err != nil {
 		return errors.Join(err, store.Close())
 	}

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/ch1lam/aice-cli/internal/interaction"
-	"github.com/ch1lam/aice-cli/internal/llm"
 	"github.com/ch1lam/aice-cli/internal/session"
 	"github.com/ch1lam/aice-cli/internal/tool"
 )
@@ -61,7 +60,7 @@ func (s *interactiveSession) slashResume(ctx context.Context, request interactio
 		return "", errors.Join(err, store.Close())
 	}
 	previous := c.installStore(store, history, snapshot.LeafID, true)
-	reportErr := s.resetSessionScope(ctx, previous, session.TotalUsage(snapshot), view)
+	reportErr := s.resetSessionScope(ctx, previous, view)
 	// Once installed, cleanup failures are warnings, not a failed switch.
 	cleanupErr := errors.Join(reportErr, closeInteractiveStore(previous))
 	output := "Resumed session " + shortSessionID(snapshot.Header.ID)
@@ -76,7 +75,7 @@ func (s *interactiveSession) slashResume(ctx context.Context, request interactio
 // throughput. Subagents it stops are reported to previous, still open. It
 // publishes view, which tells the frontend to discard its side threads too.
 // A failed report is returned as a warning; the switch has happened.
-func (s *interactiveSession) resetSessionScope(ctx context.Context, previous *session.Store, usage llm.Usage, view *interaction.Transcript) error {
+func (s *interactiveSession) resetSessionScope(ctx context.Context, previous *session.Store, view *interaction.Transcript) error {
 	s.sideMu.Lock()
 	clear(s.sideThreads)
 	s.sideMu.Unlock()
@@ -86,7 +85,6 @@ func (s *interactiveSession) resetSessionScope(ctx context.Context, previous *se
 	}
 	view.ResetSideThreads = true
 	s.stateMu.Lock()
-	s.totalUsage = usage
 	s.throughput = interaction.DisplayThroughput{}
 	s.stateMu.Unlock()
 	s.publishTranscript(view)

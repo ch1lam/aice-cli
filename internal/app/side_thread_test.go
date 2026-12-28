@@ -788,7 +788,7 @@ func TestSideThreadTurnsLeaveParentStateUntouched(t *testing.T) {
 	harness.session.conversation.historyMu.Lock()
 	historyBefore := slices.Clone(harness.session.conversation.history)
 	harness.session.conversation.historyMu.Unlock()
-	usageBefore := harness.session.totalUsage
+	usageBefore := harness.session.RuntimeState().Usage
 
 	_, side, err := harness.session.CreateSideThread("side question")
 	if err != nil {
@@ -815,8 +815,8 @@ func TestSideThreadTurnsLeaveParentStateUntouched(t *testing.T) {
 	}) {
 		t.Fatal("side turns changed the main history")
 	}
-	if !reflect.DeepEqual(harness.session.totalUsage, usageBefore) {
-		t.Fatalf("main usage changed from %v to %v", usageBefore, harness.session.totalUsage)
+	if usageAfter := harness.session.RuntimeState().Usage; usageAfter != usageBefore {
+		t.Fatalf("main usage changed from %v to %v", usageBefore, usageAfter)
 	}
 
 	// A later main request must contain no side messages.
