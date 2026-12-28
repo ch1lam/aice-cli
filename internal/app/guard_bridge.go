@@ -583,7 +583,7 @@ func (s *interactiveSession) saveGuardRule(ctx context.Context, g *guard.Guard, 
 	if !ok {
 		return fmt.Errorf("permission rule is no longer available")
 	}
-	if err := config.SavePermissionRule(ctx, s.configuration.Paths, guard.RuleDecisionAllow, rule); err != nil {
+	if err := config.SavePermissionRule(ctx, s.settingsSnapshot().configuration.Paths, guard.RuleDecisionAllow, rule); err != nil {
 		return err
 	}
 	if g != s.guard {

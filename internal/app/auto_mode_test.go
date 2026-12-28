@@ -368,7 +368,7 @@ func TestUsageCountsClassifierReviews(t *testing.T) {
 	tr.call(t, "b", "make x", &llm.ToolReview{Mode: "auto", Decision: "block", Usage: &llm.Usage{InputTokens: 200, OutputTokens: 7, TotalTokens: 207}}, true)
 	for _, message := range tr.messages {
 		if a, ok := message.(llm.AssistantMessage); ok {
-			a.Role, a.API, a.ModelID, a.Provider, a.StopReason = llm.RoleAssistant, "test-api", s.model.ID, s.model.Provider, llm.StopReasonToolUse
+			a.Role, a.API, a.ModelID, a.Provider, a.StopReason = llm.RoleAssistant, "test-api", s.runtime.model.ID, s.runtime.model.Provider, llm.StopReasonToolUse
 			message = a
 		}
 		if err := appendSessionMessage(t.Context(), s.conversation.store, message); err != nil {

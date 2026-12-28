@@ -80,7 +80,7 @@ func TestSessionTitleGeneratedOnceAfterFirstRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	titles := &fakeTitleModel{answer: "  标题：“修复解析器空指针”。\n第二行"}
-	s.loop, s.model, s.titleModel = loop, deepseek.DefaultModel(), titles.open
+	s.runtime.loop, s.runtime.model, s.titleModel = loop, deepseek.DefaultModel(), titles.open
 	s.titleUpdates = make(chan interaction.SessionTitle, 1)
 	t.Cleanup(func() {
 		if s.conversation.store != nil {

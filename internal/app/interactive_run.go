@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/ch1lam/aice-cli/internal/agent"
-	"github.com/ch1lam/aice-cli/internal/config"
 	"github.com/ch1lam/aice-cli/internal/interaction"
 	"github.com/ch1lam/aice-cli/internal/llm"
 	"github.com/ch1lam/aice-cli/internal/session"
@@ -28,17 +27,12 @@ type interactiveRun struct {
 	model     llm.Model
 }
 
+// mainRunSnapshot is what a main run freezes: the published runtime and the
+// history its prompt extends.
 type mainRunSnapshot struct {
-	state         *mainRunState
-	loop          *agent.Loop
-	mcp           *mcpOwner
-	tools         []agent.Tool
-	history       []llm.AgentMessage
-	model         llm.Model
-	options       llm.StreamOptions
-	systemPrompt  string
-	webSearch     *llm.WebSearch
-	configuration config.Config
+	runtimeSnapshot
+	state   *mainRunState
+	history []llm.AgentMessage
 }
 
 var _ interaction.ActiveRun = (*interactiveRun)(nil)
@@ -223,7 +217,7 @@ func (r *interactiveRun) Run(ctx context.Context) error {
 		workspace:    r.session.workspace,
 		guard:        r.session.guardAdapter,
 		systemPrompt: snapshot.systemPrompt,
-		webSearch:    snapshot.webSearch,
+		webSearch:    snapshot.web.webSearch(),
 		mcp:          scope.mcp,
 		store:        r.session.conversation.store,
 		sessionDir:   r.session.sessionDirectory(),
@@ -238,7 +232,7 @@ func (r *interactiveRun) Run(ctx context.Context) error {
 	// group is not yet replay-safe for the conversation's side snapshots.
 	contextHistory := append([]llm.AgentMessage(nil), snapshot.history...)
 	input := scope.input(snapshot.model, snapshot.systemPrompt, snapshot.options, snapshot.history, r.prompt)
-	input.WebSearch = snapshot.webSearch
+	input.WebSearch = snapshot.web.webSearch()
 	input.ObserveTools = observeTools
 	input.Steering = mailboxInputSource(r.mailbox.TakeSteering, "steering", snapshot.model)
 	// The run waits for its subagents, so one prompt's turn lasts until their
@@ -347,18 +341,7 @@ func (s *interactiveSession) beginMainRun(
 	if err != nil {
 		return mainRunSnapshot{}, err
 	}
-	return mainRunSnapshot{
-		state:         state,
-		loop:          settings.loop,
-		mcp:           settings.mcp,
-		tools:         settings.tools,
-		history:       history,
-		model:         settings.model,
-		options:       settings.options,
-		systemPrompt:  settings.systemPrompt,
-		webSearch:     settings.webSearch,
-		configuration: settings.configuration,
-	}, nil
+	return mainRunSnapshot{runtimeSnapshot: settings, state: state, history: history}, nil
 }
 
 func (s *interactiveSession) compactHistory(

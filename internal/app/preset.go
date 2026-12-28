@@ -22,9 +22,8 @@ import (
 // entries; the preset owns only the connection fields and its env keys.
 func (s *interactiveSession) ensurePresetService(ctx context.Context, id string, definition config.MCPServerSettings, owned []string, result interaction.SettingsActionResult) (interaction.SettingsActionResult, error) {
 	key := "user:" + id
-	s.stateMu.RLock()
-	current, owner := s.configuration, s.mcp
-	s.stateMu.RUnlock()
+	settings := s.settingsSnapshot()
+	current, owner := settings.configuration, settings.mcp
 	existing, exists := current.MCP.Servers[key]
 	if exists {
 		if existing.Source.Kind != "user" {
@@ -50,9 +49,8 @@ func (s *interactiveSession) ensurePresetService(ctx context.Context, id string,
 		if result, err = s.applyPresetMCP(ctx, current, owner, op, result); err != nil {
 			return result, err
 		}
-		s.stateMu.RLock()
-		current, owner = s.configuration, s.mcp
-		s.stateMu.RUnlock()
+		settings = s.settingsSnapshot()
+		current, owner = settings.configuration, settings.mcp
 	}
 	if current.MCP.ConnectionDecision(key) != config.MCPConnectionAllow {
 		approve := interaction.MCPRequest{Action: "approve", Key: key, Fingerprint: current.MCP.Servers[key].Fingerprint}
@@ -69,9 +67,8 @@ func (s *interactiveSession) ensurePresetService(ctx context.Context, id string,
 	}
 	// Verify the saved service as /mcp connect does, so the result and the
 	// service row report the live connection rather than a pending state.
-	s.stateMu.RLock()
-	current, owner = s.configuration, s.mcp
-	s.stateMu.RUnlock()
+	settings = s.settingsSnapshot()
+	current, owner = settings.configuration, settings.mcp
 	_, _, err = executeMCPManagement(ctx, current, owner, interaction.MCPRequest{Action: "connect", Key: key}, nil)
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return result, ctxErr

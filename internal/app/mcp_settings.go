@@ -40,9 +40,8 @@ func (s *interactiveSession) runMCPSettings(ctx context.Context, revision *uint6
 		result.Revision, warnings = s.endSettingsOperation(changed, resources && shared)
 		result.Warnings = append(result.Warnings, warnings...)
 	}()
-	s.stateMu.RLock()
-	current, owner := s.configuration, s.mcp
-	s.stateMu.RUnlock()
+	settings := s.settingsSnapshot()
+	current, owner := settings.configuration, settings.mcp
 	var err error
 	op, err = prepareMCPCommand(ctx, current, owner, request.Auth, op)
 	if err != nil {
@@ -53,9 +52,7 @@ func (s *interactiveSession) runMCPSettings(ctx context.Context, revision *uint6
 		if err := s.publishMCPConfiguration(current, op.Key); err != nil {
 			return result, err
 		}
-		s.stateMu.RLock()
-		owner = s.mcp
-		s.stateMu.RUnlock()
+		owner = s.settingsSnapshot().mcp
 	}
 	next, managed, err := executeMCPManagement(ctx, current, owner, op, s.application.mcpLogin(request.Auth, false))
 	result.Committed = managed.Committed
@@ -67,7 +64,7 @@ func (s *interactiveSession) runMCPSettings(ctx context.Context, revision *uint6
 			// Publish the persisted decision even if writer cleanup failed. The
 			// active service is revoked without replacing a live Run's resources.
 			s.stateMu.Lock()
-			s.configuration = next
+			s.runtime.configuration = next
 			s.stateMu.Unlock()
 			if owner != nil {
 				err = errors.Join(err, owner.Revoke(op.Key))
@@ -100,10 +97,9 @@ func (s *interactiveSession) runMCPSettings(ctx context.Context, revision *uint6
 // publishMCPConfiguration is called only under an idle resource reservation.
 // Only changed services lose transports and Session grants.
 func (s *interactiveSession) publishMCPConfiguration(next config.Config, reconnect ...string) error {
-	s.stateMu.RLock()
-	old := s.mcp
-	s.stateMu.RUnlock()
-	tools, prompt, err := s.sessionTools(next, s.web)
+	current := s.settingsSnapshot()
+	old := current.mcp
+	tools, prompt, err := s.sessionTools(next, current.web)
 	model, options, modelErr := resolveModelSettings(s.providers, next)
 	var loop *agent.Loop
 	if err == nil && s.application != nil && modelErr == nil && providerConfigured(s.providers, next) {
@@ -129,18 +125,18 @@ func (s *interactiveSession) publishMCPConfiguration(next config.Config, reconne
 		}
 	}
 	s.stateMu.Lock()
-	s.configuration = next
+	s.runtime.configuration = next
 	if err == nil {
-		s.mcp, s.tools, s.systemPrompt, s.loop = owner, tools, prompt, loop
-		s.modelErr = modelErr
+		s.runtime.mcp, s.runtime.tools, s.runtime.systemPrompt, s.runtime.loop = owner, tools, prompt, loop
+		s.runtime.modelErr = modelErr
 		if modelErr == nil {
-			s.model, s.options = applyContextWindow(model, next), options
+			s.runtime.model, s.runtime.options = applyContextWindow(model, next), options
 		}
 	} else {
 		// A saved narrower policy must never leave the old executable runtime
 		// available. Unchanged connections remain owned; stop new runs until repair.
-		s.loop = nil
-		s.modelErr = fmt.Errorf("MCP runtime update failed; restart AICE: %w", err)
+		s.runtime.loop = nil
+		s.runtime.modelErr = fmt.Errorf("MCP runtime update failed; restart AICE: %w", err)
 	}
 	s.stateMu.Unlock()
 	return err

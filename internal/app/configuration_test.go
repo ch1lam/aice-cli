@@ -141,28 +141,32 @@ func TestCustomLoginPersistsOnePreferenceBatchAndReportsFailure(t *testing.T) {
 			if fail {
 				blockSettingsWrites(t, paths)
 			}
-			runner := &interactiveSession{configuration: initial, model: model, options: options, providers: defaultProviders(), application: &application{dependencies: dependencies{
+			runner := &interactiveSession{
+				runtime:   runtimeSnapshot{configuration: initial, model: model, options: options},
 				providers: defaultProviders(),
-				newModel: func(c config.Config) (llm.Streamer, error) {
-					if c.Model != "Org/Model.v1" || c.BaseURLs["custom"] != "https://new.example" {
-						t.Error("constructed service before selection was prepared")
-					}
-					return &recordingModel{}, nil
-				},
-				saveAPIKey: func(_, key string) (string, error) {
-					return paths.GlobalAuth, config.SaveAPIKeyFile(paths, "custom", key)
-				},
-			}}}
+				application: &application{dependencies: dependencies{
+					providers: defaultProviders(),
+					newModel: func(c config.Config) (llm.Streamer, error) {
+						if c.Model != "Org/Model.v1" || c.BaseURLs["custom"] != "https://new.example" {
+							t.Error("constructed service before selection was prepared")
+						}
+						return &recordingModel{}, nil
+					},
+					saveAPIKey: func(_, key string) (string, error) {
+						return paths.GlobalAuth, config.SaveAPIKeyFile(paths, "custom", key)
+					},
+				}},
+			}
 			message, err := runner.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "login", Arguments: "custom", CustomEndpoint: "https://new.example", CustomModel: "Org/Model.v1", Secret: "test-private-key"})
 			disk, loadErr := config.LoadFiles(paths, config.LoadOptions{})
 			if loadErr != nil {
 				t.Fatal(loadErr)
 			}
 			if fail {
-				if err == nil || !strings.Contains(err.Error(), "credential saved") || disk.Model != "old" || runner.configuration.Model != "old" || disk.BaseURLs["custom"] != "https://old.example" {
+				if err == nil || !strings.Contains(err.Error(), "credential saved") || disk.Model != "old" || runner.runtime.configuration.Model != "old" || disk.BaseURLs["custom"] != "https://old.example" {
 					t.Fatalf("partial change or misleading failure: %v", err)
 				}
-			} else if err != nil || disk.Provider != "custom" || disk.Model != "Org/Model.v1" || runner.configuration.Model != "Org/Model.v1" || disk.BaseURLs["custom"] != "https://new.example" {
+			} else if err != nil || disk.Provider != "custom" || disk.Model != "Org/Model.v1" || runner.runtime.configuration.Model != "Org/Model.v1" || disk.BaseURLs["custom"] != "https://new.example" {
 				t.Fatalf("selection not saved: %v", err)
 			}
 			if strings.Contains(message, "test-private-key") {
@@ -187,9 +191,9 @@ func TestInteractiveSelectionOverridesEnvironmentOnlyForThisInstance(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	runner := &interactiveSession{configuration: initial, model: model, options: options, providers: defaultProviders(), application: &application{}}
+	runner := &interactiveSession{runtime: runtimeSnapshot{configuration: initial, model: model, options: options}, providers: defaultProviders(), application: &application{}}
 	message, err := runner.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "model", Arguments: "selected-model"})
-	if err != nil || runner.configuration.Model != "selected-model" || initial.Model != "environment-model" || !strings.Contains(message, "next startup") {
+	if err != nil || runner.runtime.configuration.Model != "selected-model" || initial.Model != "environment-model" || !strings.Contains(message, "next startup") {
 		t.Fatalf("runtime selection: %s / %v", message, err)
 	}
 	restarted, err := config.LoadFiles(paths, config.LoadOptions{Environment: true})
@@ -242,17 +246,21 @@ func TestCustomLoginFormKeepsDefaultsAndTreatsKeyLiterally(t *testing.T) {
 				t.Fatal(err)
 			}
 			saves := 0
-			runner := &interactiveSession{configuration: initial, model: model, options: options, providers: defaultProviders(), application: &application{dependencies: dependencies{
+			runner := &interactiveSession{
+				runtime:   runtimeSnapshot{configuration: initial, model: model, options: options},
 				providers: defaultProviders(),
-				newModel:  func(config.Config) (llm.Streamer, error) { return &recordingModel{}, nil },
-				saveAPIKey: func(provider, key string) (string, error) {
-					saves++
-					if provider != "custom" || key != tc.key {
-						t.Fatal("key was parsed as configuration")
-					}
-					return "/fake/auth.json", nil
-				},
-			}}}
+				application: &application{dependencies: dependencies{
+					providers: defaultProviders(),
+					newModel:  func(config.Config) (llm.Streamer, error) { return &recordingModel{}, nil },
+					saveAPIKey: func(provider, key string) (string, error) {
+						saves++
+						if provider != "custom" || key != tc.key {
+							t.Fatal("key was parsed as configuration")
+						}
+						return "/fake/auth.json", nil
+					},
+				}},
+			}
 			_, err = runner.RunSlashCommand(t.Context(), interaction.CommandRequest{
 				Name: "login", Arguments: "custom", Secret: tc.key, CustomModel: tc.model, UseSavedCredential: tc.reuse,
 			})
@@ -266,8 +274,8 @@ func TestCustomLoginFormKeepsDefaultsAndTreatsKeyLiterally(t *testing.T) {
 			if tc.reuse {
 				wantKey, wantSaves = "saved-key", 0
 			}
-			if runner.configuration.BaseURLs["custom"] != initial.BaseURLs["custom"] || runner.configuration.Model != wantModel ||
-				runner.configuration.APIKeys["custom"] != wantKey || saves != wantSaves {
+			if runner.runtime.configuration.BaseURLs["custom"] != initial.BaseURLs["custom"] || runner.runtime.configuration.Model != wantModel ||
+				runner.runtime.configuration.APIKeys["custom"] != wantKey || saves != wantSaves {
 				t.Fatal("form changed defaults or mishandled the credential action")
 			}
 		})

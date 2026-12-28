@@ -1036,9 +1036,8 @@ func TestInteractiveSessionPersistsCancellationAfterToolSideEffect(t *testing.T)
 	loop := mustAppLoop(t, model, []agent.Tool{tool})
 	store := createAppTestSession(t, sessionPath, workspace)
 	runner := &interactiveSession{
-		loop:         loop,
+		runtime:      runtimeSnapshot{loop: loop, model: deepseek.DefaultModel()},
 		conversation: conversationState{store: store},
-		model:        deepseek.DefaultModel(),
 	}
 
 	err := runInteractive(ctx, runner, "mutate then continue", nil)
@@ -1097,9 +1096,8 @@ func TestInteractiveSessionPersistsToolErrorAndRecovery(t *testing.T) {
 	loop := mustAppLoop(t, model, []agent.Tool{tool})
 	store := createAppTestSession(t, sessionPath, workspace)
 	runner := &interactiveSession{
-		loop:         loop,
+		runtime:      runtimeSnapshot{loop: loop, model: deepseek.DefaultModel()},
 		conversation: conversationState{store: store},
-		model:        deepseek.DefaultModel(),
 	}
 
 	if err := runInteractive(t.Context(), runner, "mutate", nil); err != nil {
@@ -1146,9 +1144,8 @@ func TestInteractiveSessionPersistsSteerInsideActiveRun(t *testing.T) {
 	}
 	store := createAppTestSession(t, sessionPath, workspace)
 	runner := &interactiveSession{
-		loop:         loop,
+		runtime:      runtimeSnapshot{loop: loop, model: deepseek.DefaultModel()},
 		conversation: conversationState{store: store},
-		model:        deepseek.DefaultModel(),
 	}
 	var displays []interaction.Event
 	active, err := runner.NewRun(context.Background(), interaction.RunInput{Prompt: "inspect"}, func(
@@ -1214,9 +1211,8 @@ func TestInteractiveSessionPersistsFollowUpsAsSourceMessages(t *testing.T) {
 	}
 	store := createAppTestSession(t, sessionPath, workspace)
 	runner := &interactiveSession{
-		loop:         loop,
+		runtime:      runtimeSnapshot{loop: loop, model: deepseek.DefaultModel()},
 		conversation: conversationState{store: store},
-		model:        deepseek.DefaultModel(),
 	}
 	var displays []interaction.Event
 	active, err := runner.NewRun(context.Background(), interaction.RunInput{Prompt: "inspect"}, func(

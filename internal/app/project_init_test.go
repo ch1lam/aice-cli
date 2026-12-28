@@ -89,7 +89,7 @@ func TestInitCommandRequiresCredentials(t *testing.T) {
 
 	workspace := testWorkspace(t, t.TempDir())
 	runner := initTestRunner(t, workspace, nil)
-	runner.loop = nil
+	runner.runtime.loop = nil
 
 	_, err := runner.RunSlashCommand(t.Context(), interaction.CommandRequest{
 		Name: "init",
@@ -120,8 +120,8 @@ func TestInitCommandPropagatesModelFailure(t *testing.T) {
 	workspace := testWorkspace(t, t.TempDir())
 	runner := initTestRunner(t, workspace, nil)
 	model := &recordingModel{err: modelFailure}
-	loop := mustAppLoop(t, model, runner.tools)
-	runner.loop = loop
+	loop := mustAppLoop(t, model, runner.runtime.tools)
+	runner.runtime.loop = loop
 
 	_, err := runner.RunSlashCommand(t.Context(), interaction.CommandRequest{
 		Name: "init",
@@ -139,8 +139,8 @@ func TestInitCommandReportsMissingWrite(t *testing.T) {
 	loop := mustAppLoop(t, &recordingModel{
 		response:   "done",
 		stopReason: llm.StopReasonStop,
-	}, runner.tools)
-	runner.loop = loop
+	}, runner.runtime.tools)
+	runner.runtime.loop = loop
 
 	_, err := runner.RunSlashCommand(t.Context(), interaction.CommandRequest{
 		Name: "init",
@@ -188,10 +188,8 @@ func initTestRunner(t *testing.T, workspace *tool.Workspace, tools []agent.Tool)
 	loop := mustAppLoop(t, &toolLoopModel{firstCall: &call}, tools)
 	paths := trustTestPaths(t)
 	return &interactiveSession{
+		runtime:       runtimeSnapshot{loop: loop, model: deepseek.DefaultModel(), configuration: trustTestConfig(paths)},
 		application:   &application{dependencies: dependencies{}},
-		loop:          loop,
-		model:         deepseek.DefaultModel(),
-		configuration: trustTestConfig(paths),
 		trustStore:    trust.NewStore(paths.GlobalTrust),
 		providers:     defaultProviders(),
 		workspace:     workspace,

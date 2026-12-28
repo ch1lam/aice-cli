@@ -28,7 +28,7 @@ func TestSettingsReadDoesNotCreateSessionOrExposeKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &interactiveSession{configuration: c, model: model, options: options, providers: defaultProviders()}
+	s := &interactiveSession{runtime: runtimeSnapshot{configuration: c, model: model, options: options}, providers: defaultProviders()}
 	snapshot, err := s.ReadSettings(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +84,7 @@ func TestSettingsHeldMainAndSideRunnerRejectChangedRevision(t *testing.T) {
 func TestSettingsSaveBlocksPreparationAndRejectsConcurrentWriter(t *testing.T) {
 	t.Parallel()
 	h := newSideHarness(t, func() (agent.Model, error) { return &recordingModel{response: "answer"}, nil })
-	release := holdSettingsLock(t, h.session.configuration.Paths)
+	release := holdSettingsLock(t, h.session.runtime.configuration.Paths)
 	done := make(chan error, 1)
 	go func() {
 		_, err := h.session.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "thinking", Arguments: "low"})
@@ -104,7 +104,7 @@ func TestSettingsSaveBlocksPreparationAndRejectsConcurrentWriter(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if saved := savedPreferences(t, h.session.configuration.Paths); saved[string(config.SettingThinking)] != "low" {
+	if saved := savedPreferences(t, h.session.runtime.configuration.Paths); saved[string(config.SettingThinking)] != "low" {
 		t.Fatalf("saved settings = %v, want thinking low", saved)
 	}
 }
@@ -112,29 +112,29 @@ func TestSettingsSaveBlocksPreparationAndRejectsConcurrentWriter(t *testing.T) {
 func TestSettingsNumericCandidateAndFailureDoNotPublish(t *testing.T) {
 	t.Parallel()
 	h := newSideHarness(t, func() (agent.Model, error) { return &recordingModel{response: "answer"}, nil })
-	h.session.configuration.Paths = authTestPaths(t)
+	h.session.runtime.configuration.Paths = authTestPaths(t)
 	s := h.session
 	request := interaction.SettingsRequest{Changes: []interaction.SettingChange{{ID: "max_turns", Value: interaction.SettingValue{Kind: interaction.SettingInt, Int: 2}}}}
 	h.application.dependencies.newModel = func(config.Config) (llm.Streamer, error) { return nil, errors.New("prepare failed") }
 	result, err := s.ApplySettings(t.Context(), request)
-	if err == nil || result.Committed || s.configuration.MaxTurns != 0 {
+	if err == nil || result.Committed || s.runtime.configuration.MaxTurns != 0 {
 		t.Fatal("preparation failure published")
 	}
-	if _, err := os.Stat(s.configuration.Paths.GlobalSettings); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(s.runtime.configuration.Paths.GlobalSettings); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("preparation failure saved")
 	}
 	h.application.dependencies.newModel = func(config.Config) (llm.Streamer, error) { return &recordingModel{}, nil }
-	writeConfigFixture(t, s.configuration.Paths.GlobalSettings, `{"broken":`)
+	writeConfigFixture(t, s.runtime.configuration.Paths.GlobalSettings, `{"broken":`)
 	result, err = s.ApplySettings(t.Context(), request)
-	if err == nil || result.Committed || s.configuration.MaxTurns != 0 {
+	if err == nil || result.Committed || s.runtime.configuration.MaxTurns != 0 {
 		t.Fatal("write failure published")
 	}
-	writeConfigFixture(t, s.configuration.Paths.GlobalSettings, `{}`)
+	writeConfigFixture(t, s.runtime.configuration.Paths.GlobalSettings, `{}`)
 	result, err = s.ApplySettings(t.Context(), request)
-	if err != nil || !result.Committed || !result.Applied || s.configuration.MaxTurns != 2 || result.Revision != 1 {
+	if err != nil || !result.Committed || !result.Applied || s.runtime.configuration.MaxTurns != 2 || result.Revision != 1 {
 		t.Fatalf("save=%+v err=%v", result, err)
 	}
-	if loaded, err := config.LoadFiles(s.configuration.Paths, config.LoadOptions{}); err != nil || loaded.MaxTurns != 2 {
+	if loaded, err := config.LoadFiles(s.runtime.configuration.Paths, config.LoadOptions{}); err != nil || loaded.MaxTurns != 2 {
 		t.Fatalf("saved max_turns = %d, %v", loaded.MaxTurns, err)
 	}
 	if _, err := s.ApplySettings(t.Context(), request); !errors.Is(err, interaction.ErrSettingsStale) {
@@ -144,14 +144,14 @@ func TestSettingsNumericCandidateAndFailureDoNotPublish(t *testing.T) {
 
 func TestWebSettingsDoNotImportPeerChanges(t *testing.T) {
 	s := webCommandSession(t, testWebBackends(&fakeWireBackend{}, &fakeFetch{}), nil)
-	writeConfigFixture(t, s.configuration.Paths.GlobalSettings, `{"web":{"search":{"timeout":"9s"}}}`)
+	writeConfigFixture(t, s.runtime.configuration.Paths.GlobalSettings, `{"web":{"search":{"timeout":"9s"}}}`)
 	if _, err := s.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "web", Arguments: "fetch"}); err != nil {
 		t.Fatal(err)
 	}
-	if s.configuration.Web.SearchTimeout != config.DefaultWebSearchTimeout {
+	if s.runtime.configuration.Web.SearchTimeout != config.DefaultWebSearchTimeout {
 		t.Fatal("peer timeout imported into live config")
 	}
-	loaded, err := config.LoadFiles(s.configuration.Paths, config.LoadOptions{})
+	loaded, err := config.LoadFiles(s.runtime.configuration.Paths, config.LoadOptions{})
 	if err != nil || loaded.Web.SearchTimeout.String() != "9s" || loaded.Web.FetchEnabled {
 		t.Fatal("peer update lost on disk", err)
 	}
@@ -163,7 +163,7 @@ func TestSettingsWebPrepareFailureDoesNotSave(t *testing.T) {
 	before := s.settingsSnapshot().configuration.Web.FetchTimeout
 	s.application.dependencies.webBackends.newFetcher = func(config.WebConfig) (web.FetchBackend, error) { return nil, errors.New("fake backend failed") }
 	result, err := s.ApplySettings(t.Context(), interaction.SettingsRequest{Changes: []interaction.SettingChange{{ID: "web.fetch.timeout", Value: interaction.SettingValue{Kind: interaction.SettingDuration, Duration: 9 * time.Second}}}})
-	if err == nil || result.Committed || s.configuration.Web.FetchTimeout != before {
+	if err == nil || result.Committed || s.runtime.configuration.Web.FetchTimeout != before {
 		t.Fatalf("unexpected save: %+v %v", result, err)
 	}
 }
@@ -177,7 +177,7 @@ func TestSettingsWebDomainListsCombine(t *testing.T) {
 		list("web.search.allowed_domains", "example.com"),
 		list("web.search.excluded_domains", "ads.example.com"),
 	}})
-	got := s.configuration.Web
+	got := s.runtime.configuration.Web
 	if err != nil || !result.Committed || !slices.Equal(got.AllowedDomains, []string{"example.com"}) ||
 		!slices.Equal(got.ExcludedDomains, []string{"ads.example.com"}) {
 		t.Fatalf("result = %+v, web = %+v, err = %v", result, got, err)

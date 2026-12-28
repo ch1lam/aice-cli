@@ -121,7 +121,7 @@ func TestInteractiveNotificationRunAnswersFinishedTasks(t *testing.T) {
 	}
 	store := createAppTestSession(t, filepath.Join(t.TempDir(), "session.jsonl"), t.TempDir())
 	t.Cleanup(func() { _ = store.Close() })
-	runner := &interactiveSession{loop: loop, conversation: conversationState{store: store}, model: deepseek.DefaultModel(), tasks: tasks}
+	runner := &interactiveSession{runtime: runtimeSnapshot{loop: loop, model: deepseek.DefaultModel()}, conversation: conversationState{store: store}, tasks: tasks}
 
 	waited := make(chan error, 1)
 	go func() { waited <- runner.AwaitCompletion(t.Context()) }()

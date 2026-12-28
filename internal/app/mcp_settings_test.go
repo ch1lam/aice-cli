@@ -107,7 +107,7 @@ func TestMCPSettingsReconnectRevocationAndExit(t *testing.T) {
 		if s.lifecycle.resourceRevision != resources {
 			t.Fatal("a connection test invalidated held runs and /btw threads")
 		}
-		_, oldRun, err := s.mcp.bindRun(ctx, llm.Model{})
+		_, oldRun, err := s.runtime.mcp.bindRun(ctx, llm.Model{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -131,7 +131,7 @@ func TestMCPSettingsReconnectRevocationAndExit(t *testing.T) {
 		if initialized.Load() != 2 || closed.Load() != 1 || oldRun.catalog.Check(ctx, selected.Selected[0]) == nil {
 			t.Fatal("reconnect retained old transport or reference")
 		}
-		_, currentRun, err := s.mcp.bindRun(ctx, llm.Model{})
+		_, currentRun, err := s.runtime.mcp.bindRun(ctx, llm.Model{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -159,7 +159,7 @@ func TestMCPSettingsReconnectRevocationAndExit(t *testing.T) {
 		s.lifecycle.mu.Lock()
 		s.lifecycle.mainRunning = false
 		s.lifecycle.mu.Unlock()
-		_, revokedRun, err := s.mcp.bindRun(ctx, llm.Model{})
+		_, revokedRun, err := s.runtime.mcp.bindRun(ctx, llm.Model{})
 		if err != nil {
 			t.Fatal("optional revoked service blocked the next run", err)
 		}
@@ -189,9 +189,9 @@ func TestMCPSettingsCredentialsPartialRemovalAndCancellation(t *testing.T) {
 			revision, _ := s.settingsStatus()
 			return s.RunSettingsAction(ctx, revision, interaction.CommandRequest{Name: "mcp", Arguments: action + " user:docs", Auth: mcpTestInput(t, values...)})
 		}
-		initial := s.mcp
+		initial := s.runtime.mcp
 		cancelled, err := act("approve", "cancel")
-		if !errors.Is(err, context.Canceled) || cancelled.Committed || cancelled.Revision != 0 || s.mcp != initial {
+		if !errors.Is(err, context.Canceled) || cancelled.Committed || cancelled.Revision != 0 || s.runtime.mcp != initial {
 			t.Fatal("cancel changed resources", err)
 		}
 		secret := "private-mcp-fixture-value"
@@ -199,19 +199,19 @@ func TestMCPSettingsCredentialsPartialRemovalAndCancellation(t *testing.T) {
 		if err != nil || !stored.Committed || !stored.Applied || strings.Contains(stored.Output, secret) {
 			t.Fatal("credential operation", err)
 		}
-		if len(s.configuration.MCP.Servers["user:docs"].MissingValues) != 0 {
+		if len(s.runtime.configuration.MCP.Servers["user:docs"].MissingValues) != 0 {
 			t.Fatal("credential not published")
 		}
 		if _, err := act("approve", "confirm"); err != nil {
 			t.Fatal(err)
 		}
-		old := s.mcp.Connections()["user:docs"]
-		writeConfigFixture(t, s.configuration.Paths.GlobalSettings, `{"broken":`)
+		old := s.runtime.mcp.Connections()["user:docs"]
+		writeConfigFixture(t, s.runtime.configuration.Paths.GlobalSettings, `{"broken":`)
 		removed, err := act("remove", "confirm")
-		if err == nil || !removed.Committed || !removed.Applied || s.mcp.Connections()["user:docs"] == old {
+		if err == nil || !removed.Committed || !removed.Applied || s.runtime.mcp.Connections()["user:docs"] == old {
 			t.Fatal("partial commit not applied", removed, err)
 		}
-		if s.configuration.MCP.ConnectionDecision("user:docs") != config.MCPConnectionAsk || len(s.configuration.MCP.Servers["user:docs"].MissingValues) == 0 {
+		if s.runtime.configuration.MCP.ConnectionDecision("user:docs") != config.MCPConnectionAsk || len(s.runtime.configuration.MCP.Servers["user:docs"].MissingValues) == 0 {
 			t.Fatal("partial removal retained access")
 		}
 		if s.conversation.store != nil {
@@ -226,7 +226,7 @@ func TestMCPSlashAddsAndRemovesSearchWithoutModelRun(t *testing.T) {
 			t.Fatal(err)
 		}
 		hasSearch := func() bool {
-			for _, tool := range s.tools {
+			for _, tool := range s.runtime.tools {
 				if tool.Definition().Name == "tool_search" {
 					return true
 				}
@@ -239,7 +239,7 @@ func TestMCPSlashAddsAndRemovesSearchWithoutModelRun(t *testing.T) {
 		if _, err := s.RunSlashCommand(ctx, interaction.CommandRequest{Name: "mcp", Arguments: "add", Auth: mcpTestInput(t, "newdocs", `{"transport":"http","url":"https://example.com/new"}`)}); err != nil {
 			t.Fatal(err)
 		}
-		if !hasSearch() || s.configuration.MCP.ConnectionDecision("user:newdocs") != config.MCPConnectionAsk {
+		if !hasSearch() || s.runtime.configuration.MCP.ConnectionDecision("user:newdocs") != config.MCPConnectionAsk {
 			t.Fatal("add did not publish new tool set")
 		}
 		if _, err := s.RunSlashCommand(ctx, interaction.CommandRequest{Name: "mcp", Arguments: "status"}); err != nil {
@@ -253,23 +253,23 @@ func TestMCPSlashAddsAndRemovesSearchWithoutModelRun(t *testing.T) {
 
 func TestMCPSettingsSavedPolicyFailsClosedOnRuntimeError(t *testing.T) {
 	runMCPSettingsFixture(t, `{"transport":"http","url":"https://example.com/mcp"}`, func(ctx context.Context, s *interactiveSession) {
-		old := s.mcp
+		old := s.runtime.mcp
 		s.application.dependencies.newModel = func(config.Config) (llm.Streamer, error) { return nil, errors.New("fixture preparation failure") }
 		revision, _ := s.settingsStatus()
 		result, err := s.RunSettingsAction(ctx, revision, interaction.CommandRequest{Name: "mcp", Arguments: "disable user:docs"})
-		if err == nil || !result.Committed || result.Applied || s.configuration.MCP.ServerAllowed("user:docs") || s.loop != nil || s.modelErr == nil {
+		if err == nil || !result.Committed || result.Applied || s.runtime.configuration.MCP.ServerAllowed("user:docs") || s.runtime.loop != nil || s.runtime.modelErr == nil {
 			t.Fatal("saved policy left older runtime executable", result, err)
 		}
 		if _, err := old.Connections()["user:docs"].Tools(ctx); err == nil {
 			t.Fatal("failed publication retained old transport")
 		}
-		loaded, err := config.LoadFiles(s.configuration.Paths, config.LoadOptions{})
+		loaded, err := config.LoadFiles(s.runtime.configuration.Paths, config.LoadOptions{})
 		if err != nil || loaded.MCP.ServerAllowed("user:docs") {
 			t.Fatal("reported save was not durable", err)
 		}
 		s.application.dependencies.newModel = func(config.Config) (llm.Streamer, error) { return &recordingModel{}, nil }
 		result, err = s.RunSettingsAction(ctx, result.Revision, interaction.CommandRequest{Name: "mcp", Arguments: "enable user:docs"})
-		if err != nil || !result.Applied || s.loop == nil || s.modelErr != nil {
+		if err != nil || !result.Applied || s.runtime.loop == nil || s.runtime.modelErr != nil {
 			t.Fatal("explicit repair did not restore a consistent runtime", err)
 		}
 	})
@@ -295,7 +295,7 @@ func TestMCPSettingsSingleServiceChangesPreserveOtherAuthority(t *testing.T) {
 				act("credential", "user:docs", "token", "set", "old-service-secret")
 				act("approve", "user:docs", "confirm")
 				act("approve", "user:other", "confirm")
-				_, run, err := s.mcp.bindRun(ctx, llm.Model{})
+				_, run, err := s.runtime.mcp.bindRun(ctx, llm.Model{})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -321,7 +321,7 @@ func TestMCPSettingsSingleServiceChangesPreserveOtherAuthority(t *testing.T) {
 					}
 					permits[key] = permit
 				}
-				oldConnection := s.mcp.Connections()["user:docs"]
+				oldConnection := s.runtime.mcp.Connections()["user:docs"]
 				switch action {
 				case "failed-disable":
 					s.application.dependencies.newModel = func(config.Config) (llm.Streamer, error) {
@@ -329,7 +329,7 @@ func TestMCPSettingsSingleServiceChangesPreserveOtherAuthority(t *testing.T) {
 					}
 					revision, _ := s.settingsStatus()
 					result, err := s.RunSettingsAction(ctx, revision, interaction.CommandRequest{Name: "mcp", Arguments: "disable user:docs"})
-					if err == nil || !result.Committed || result.Applied || s.loop != nil || s.modelErr == nil || s.configuration.MCP.ServerAllowed("user:docs") {
+					if err == nil || !result.Committed || result.Applied || s.runtime.loop != nil || s.runtime.modelErr == nil || s.runtime.configuration.MCP.ServerAllowed("user:docs") {
 						t.Fatal("failed publication left saved narrower policy executable", err)
 					}
 				case "replace":

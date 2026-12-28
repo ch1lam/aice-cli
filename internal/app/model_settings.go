@@ -102,8 +102,8 @@ func (s *interactiveSession) selectThinking(ctx context.Context, value string) (
 		return false, err
 	}
 	s.stateMu.Lock()
-	s.configuration = configuration
-	s.options.Thinking = options.Thinking
+	s.runtime.configuration = configuration
+	s.runtime.options.Thinking = options.Thinking
 	s.stateMu.Unlock()
 	return configuration.SavedValuesOverridden(changes), nil
 }

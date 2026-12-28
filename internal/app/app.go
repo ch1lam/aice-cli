@@ -458,24 +458,16 @@ func (a *application) Interactive(
 	}
 	var runner *interactiveSession
 	defer func() { returnErr = errors.Join(returnErr, environment.tasks.Close()) }()
-	defer func() {
-		owner := environment.web
+	// Settings may have replaced the startup web state and MCP owner; close
+	// the ones published last.
+	current := func() runtimeSnapshot {
 		if runner != nil {
-			runner.stateMu.RLock()
-			owner = runner.web
-			runner.stateMu.RUnlock()
+			return runner.settingsSnapshot()
 		}
-		owner.closeBackend()
-	}()
-	defer func() {
-		owner := environment.mcp
-		if runner != nil {
-			runner.stateMu.RLock()
-			owner = runner.mcp
-			runner.stateMu.RUnlock()
-		}
-		returnErr = errors.Join(returnErr, owner.Close())
-	}()
+		return environment.runtimeSnapshot
+	}
+	defer func() { current().web.closeBackend() }()
+	defer func() { returnErr = errors.Join(returnErr, current().mcp.Close()) }()
 	store, history, err := prepareSession(
 		ctx,
 		environment.workspace,
@@ -583,27 +575,41 @@ func (a *application) checkForUpdate(
 	}, nil
 }
 
+// runEnvironment is one run's process resources and its startup runtime,
+// whose Loop each frontend builds for itself.
 type runEnvironment struct {
-	mcp           *mcpOwner
-	modelErr      error
-	workspace     *tool.Workspace
-	configuration config.Config
-	model         llm.Model
-	options       llm.StreamOptions
-	tools         []agent.Tool
+	runtimeSnapshot
+	workspace *tool.Workspace
 	// baseTools contain host tools only; optional capabilities are composed
 	// together when startup or Settings publishes a tool/prompt snapshot.
 	baseTools []agent.Tool
 	// tasks may be nil; its owner closes it when the environment ends.
 	tasks        *tool.Tasks
-	web          webState
-	systemPrompt string
 	skills       skill.Catalog
 	skillDiags   []skill.Diagnostic
 	trust        trust.Resolution
 	guard        *guard.Guard
 	guardAdapter *guardAdapter
 	frontend     runFrontend
+}
+
+// runtimeSnapshot is the settings-derived runtime of a run: the configuration
+// and everything derived from it. An interactive Session publishes one at a
+// time; a run, a side thread or a Settings read keeps the copy it took.
+type runtimeSnapshot struct {
+	configuration config.Config
+	// mcp and web are the resources their own settings replace; tools and
+	// systemPrompt are composed over them.
+	mcp          *mcpOwner
+	web          webState
+	tools        []agent.Tool
+	systemPrompt string
+	model        llm.Model
+	options      llm.StreamOptions
+	// modelErr blocks runs; loop is nil while it does or while no
+	// credential is configured.
+	modelErr error
+	loop     *agent.Loop
 }
 
 // runFrontend states what the frontend of a run can answer: Guard asks from
@@ -752,23 +758,25 @@ func (a *application) prepareRunEnvironment(
 	}
 	prepared = true
 	return &runEnvironment{
-		mcp:           mcpState,
-		modelErr:      configured.modelErr,
-		workspace:     workspace,
-		configuration: configured.configuration,
-		model:         configured.model,
-		options:       configured.options,
-		tools:         tools,
-		baseTools:     baseTools,
-		tasks:         tasks,
-		web:           webState,
-		systemPrompt:  systemPrompt,
-		skills:        discovery.catalog,
-		skillDiags:    discovery.diags,
-		trust:         resolution,
-		guard:         g,
-		guardAdapter:  adapter,
-		frontend:      frontend,
+		runtimeSnapshot: runtimeSnapshot{
+			configuration: configured.configuration,
+			mcp:           mcpState,
+			web:           webState,
+			tools:         tools,
+			systemPrompt:  systemPrompt,
+			model:         configured.model,
+			options:       configured.options,
+			modelErr:      configured.modelErr,
+		},
+		workspace:    workspace,
+		baseTools:    baseTools,
+		tasks:        tasks,
+		skills:       discovery.catalog,
+		skillDiags:   discovery.diags,
+		trust:        resolution,
+		guard:        g,
+		guardAdapter: adapter,
+		frontend:     frontend,
 	}, nil
 }
 
@@ -781,23 +789,16 @@ func (a *application) newInteractiveSession(
 	history []llm.AgentMessage,
 ) (*interactiveSession, error) {
 	runner := &interactiveSession{
-		mcp:           environment.mcp,
+		runtime:       environment.runtimeSnapshot,
 		browserBin:    a.browserHelper(),
 		application:   a,
 		guard:         environment.guard,
 		guardAdapter:  environment.guardAdapter,
 		guardRequests: make(chan interaction.GuardRequest, 4),
 		conversation:  conversationState{store: store, history: history},
-		model:         environment.model,
-		options:       environment.options,
-		configuration: environment.configuration,
-		modelErr:      environment.modelErr,
-		tools:         environment.tools,
 		baseTools:     environment.baseTools,
 		tasks:         environment.tasks,
-		web:           environment.web,
 		desktop:       a.newDesktopPreset(environment.configuration),
-		systemPrompt:  environment.systemPrompt,
 		skills:        environment.skills,
 		skillDiags:    environment.skillDiags,
 		trustStore:    trust.NewStore(environment.configuration.Paths.GlobalTrust),
@@ -817,15 +818,15 @@ func (a *application) newInteractiveSession(
 	runner.bindQuestionTool()
 	if err := bindImageReader(runner.workspace, tool.ReadOptions{
 		LookupImage: runner.lookupImage, CanReadImages: runner.canReadImages,
-	}, runner.baseTools, runner.tools); err != nil {
+	}, runner.baseTools, runner.runtime.tools); err != nil {
 		return nil, err
 	}
 	if environment.modelErr == nil && providerConfigured(a.dependencies.providers, environment.configuration) {
-		loop, err := runner.sessionLoop(environment.configuration, runner.tools)
+		loop, err := runner.sessionLoop(environment.configuration, runner.runtime.tools)
 		if err != nil {
 			return nil, err
 		}
-		runner.loop = loop
+		runner.runtime.loop = loop
 	}
 	return runner, nil
 }
@@ -923,25 +924,18 @@ func (a *application) newAgentLoopWithOptions(
 }
 
 type interactiveSession struct {
-	mcp            *mcpOwner
+	// runtime is the published runtime; read it through settingsSnapshot.
+	runtime        runtimeSnapshot // protected by stateMu
 	mcpLoaded      *mcpLoadedTools // protected by stateMu; current main Run only
 	lifecycle      settingsLifecycle
 	catalog        sessionCatalog
 	browserBin     string
-	modelErr       error
 	application    *application
 	stateMu        sync.RWMutex
-	loop           *agent.Loop
 	conversation   conversationState
-	model          llm.Model
-	options        llm.StreamOptions
-	configuration  config.Config
-	tools          []agent.Tool
 	baseTools      []agent.Tool
 	tasks          *tool.Tasks
-	web            webState
 	desktop        *desktopPreset
-	systemPrompt   string
 	skills         skill.Catalog
 	skillDiags     []skill.Diagnostic
 	trustStore     *trust.Store
@@ -981,35 +975,19 @@ type interactiveSession struct {
 	sideClock   func() time.Time
 }
 
-type interactiveSettings struct {
-	mcp           *mcpOwner
-	tools         []agent.Tool
-	modelErr      error
-	loop          *agent.Loop
-	configuration config.Config
-	model         llm.Model
-	options       llm.StreamOptions
-	systemPrompt  string
-	webSearch     *llm.WebSearch
-}
-
-func (s *interactiveSession) settingsSnapshot() interactiveSettings {
+// settingsSnapshot returns a copy of the published runtime: its tools, model
+// and options are the caller's own.
+func (s *interactiveSession) settingsSnapshot() runtimeSnapshot {
 	if s == nil {
-		return interactiveSettings{}
+		return runtimeSnapshot{}
 	}
 	s.stateMu.RLock()
-	defer s.stateMu.RUnlock()
-	return interactiveSettings{
-		mcp:           s.mcp,
-		tools:         append([]agent.Tool(nil), s.tools...),
-		modelErr:      s.modelErr,
-		loop:          s.loop,
-		configuration: s.configuration,
-		model:         s.model.Clone(),
-		options:       cloneStreamOptions(s.options),
-		systemPrompt:  s.systemPrompt,
-		webSearch:     s.web.webSearch(),
-	}
+	snapshot := s.runtime
+	s.stateMu.RUnlock()
+	snapshot.tools = append([]agent.Tool(nil), snapshot.tools...)
+	snapshot.model = snapshot.model.Clone()
+	snapshot.options = cloneStreamOptions(snapshot.options)
+	return snapshot
 }
 
 // frontend offers every Session capability to an interactive frontend;
@@ -1130,9 +1108,9 @@ func (s *interactiveSession) sessionLoop(configuration config.Config, tools []ag
 func (s *interactiveSession) publishModel(configuration config.Config, model llm.Model, loop *agent.Loop) {
 	s.stateMu.Lock()
 	defer s.stateMu.Unlock()
-	s.configuration = configuration
-	s.modelErr = nil
-	s.loop = loop
-	s.model = applyContextWindow(model, configuration)
-	s.options.Thinking = clampedThinkingForModel(model, configuration.Thinking)
+	s.runtime.configuration = configuration
+	s.runtime.modelErr = nil
+	s.runtime.loop = loop
+	s.runtime.model = applyContextWindow(model, configuration)
+	s.runtime.options.Thinking = clampedThinkingForModel(model, configuration.Thinking)
 }

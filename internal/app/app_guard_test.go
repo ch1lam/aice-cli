@@ -772,7 +772,7 @@ func TestHandleGuardAskAlwaysSavesRule(t *testing.T) {
 	paths := config.Paths{GlobalSettings: filepath.Join(root, "settings.json"), GlobalAuth: filepath.Join(root, "auth.json"), GlobalTrust: filepath.Join(root, "trust.json"), BinDir: filepath.Join(root, "bin")}
 	workspace := t.TempDir()
 	session := newGuardAskSession(t, workspace, guard.Config{})
-	session.configuration.Paths = paths
+	session.runtime.configuration.Paths = paths
 	outside := filepath.Join(t.TempDir(), "notes.txt")
 	tests := []struct {
 		name   string

@@ -37,11 +37,12 @@ func TestProjectTrustSelectionEntryPoints(t *testing.T) {
 					}
 				}
 				s := &interactiveSession{
-					trustStore: store, workspacePath: workspace,
-					trustDecision: trust.DecisionUntrusted, trustSource: trust.SourceOverride,
-					systemPrompt: "already loaded",
-					// Trust is restart-only and remains editable during a response.
-					lifecycle: settingsLifecycle{revision: 4, resourceRevision: 7, mainRunning: true},
+					runtime:       runtimeSnapshot{systemPrompt: "already loaded"},
+					trustStore:    store,
+					workspacePath: workspace,
+					trustDecision: trust.DecisionUntrusted,
+					trustSource:   trust.SourceOverride,
+					lifecycle:     settingsLifecycle{revision: 4, resourceRevision: 7, mainRunning: true},
 				}
 				if test.name == "missing store" {
 					s.trustStore = nil
@@ -73,7 +74,7 @@ func TestProjectTrustSelectionEntryPoints(t *testing.T) {
 				if s.lifecycle.revision != wantRevision || s.lifecycle.resourceRevision != 7 || s.lifecycle.changing || !s.lifecycle.mainRunning {
 					t.Fatal("selection changed reservation or resource revision semantics")
 				}
-				if s.trustDecision != trust.DecisionUntrusted || s.trustSource != trust.SourceOverride || s.systemPrompt != "already loaded" {
+				if s.trustDecision != trust.DecisionUntrusted || s.trustSource != trust.SourceOverride || s.runtime.systemPrompt != "already loaded" {
 					t.Fatal("selection changed loaded project context")
 				}
 				if test.name == "save failure" {

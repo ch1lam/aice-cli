@@ -77,9 +77,7 @@ func (s *interactiveSession) runWebAction(ctx context.Context, action string, ui
 }
 
 func (s *interactiveSession) webStatus() string {
-	s.stateMu.RLock()
-	state := s.web
-	s.stateMu.RUnlock()
+	state := s.settingsSnapshot().web
 	return "Web\n" + interaction.DetailsText(s.webDetails(state))
 }
 
@@ -94,9 +92,7 @@ func (s *interactiveSession) webDetails(state webState) []interaction.Detail {
 // webSourcesField manages search instances; priority, switches and limits
 // are ordinary rows beside it.
 func (s *interactiveSession) webSourcesField(reason string) interaction.SettingField {
-	s.stateMu.RLock()
-	state := s.web
-	s.stateMu.RUnlock()
+	state := s.settingsSnapshot().web
 	status, tone := state.sourceSummary()
 	menu := &interaction.CommandMenu{Title: "Search sources", Options: []interaction.CommandOption{
 		{Label: "Add search instance…", Description: "Configure an Exa or DeepSeek search account and append it to the priority list", Arguments: "add"},
@@ -161,7 +157,7 @@ func (s *interactiveSession) saveWebCredential(ctx context.Context, paths config
 		return err
 	}
 	s.stateMu.Lock()
-	s.configuration = s.configuration.WithWebCredential(id, secret)
+	s.runtime.configuration = s.runtime.configuration.WithWebCredential(id, secret)
 	s.stateMu.Unlock()
 	return nil
 }
@@ -411,9 +407,7 @@ func (s *interactiveSession) saveWeb(ctx context.Context, patch config.WebPatch,
 		return actionResult{}, fmt.Errorf("app: save web settings; current Session unchanged: %w", err)
 	}
 	s.publishWebSettings(prepared)
-	s.stateMu.RLock()
-	state := s.web
-	s.stateMu.RUnlock()
+	state := s.settingsSnapshot().web
 	lines := []string{message, "Applies to the next response."}
 	if state.configErr != nil {
 		lines = append(lines, "Web search unavailable: "+state.configErr.Error())
@@ -464,12 +458,12 @@ func (s *interactiveSession) prepareWebSettings(configuration config.Config) (pr
 
 func (s *interactiveSession) publishWebSettings(prepared preparedWeb) {
 	s.stateMu.Lock()
-	old := s.web
-	s.web = prepared.state
-	s.configuration = prepared.configuration
-	s.tools = prepared.tools
-	s.systemPrompt = prepared.systemPrompt
-	s.loop = prepared.loop
+	old := s.runtime.web
+	s.runtime.web = prepared.state
+	s.runtime.configuration = prepared.configuration
+	s.runtime.tools = prepared.tools
+	s.runtime.systemPrompt = prepared.systemPrompt
+	s.runtime.loop = prepared.loop
 	s.stateMu.Unlock()
 	if s.guard != nil {
 		s.guard.SetSearchTarget(prepared.state.searchTarget)

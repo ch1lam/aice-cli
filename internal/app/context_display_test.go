@@ -216,7 +216,7 @@ func TestContextWindowOverrideFollowsSelectedModel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &interactiveSession{application: &application{}, configuration: configuration, model: model, options: options, providers: defaultProviders()}
+	s := &interactiveSession{runtime: runtimeSnapshot{configuration: configuration, model: model, options: options}, application: &application{}, providers: defaultProviders()}
 	assertWindow := func(want int64) {
 		t.Helper()
 		if got := s.RuntimeState().Context.Window; got != want {

@@ -124,7 +124,7 @@ func TestSettingsShowSubagentModel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &interactiveSession{configuration: c, model: model, options: options, providers: defaultProviders()}
+	s := &interactiveSession{runtime: runtimeSnapshot{configuration: c, model: model, options: options}, providers: defaultProviders()}
 	snapshot, err := s.ReadSettings(t.Context())
 	if err != nil {
 		t.Fatal(err)

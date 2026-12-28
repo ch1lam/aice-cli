@@ -11,7 +11,7 @@ import (
 
 func TestUsageReadDoesNotStartSessionOrConsumeTranscript(t *testing.T) {
 	t.Parallel()
-	s := &interactiveSession{model: llm.Model{ID: "test", ContextWindow: 1000}, transcript: &interaction.Transcript{}, sessionChanged: true}
+	s := &interactiveSession{runtime: runtimeSnapshot{model: llm.Model{ID: "test", ContextWindow: 1000}}, transcript: &interaction.Transcript{}, sessionChanged: true}
 	u, err := s.ReadUsage(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func TestUsageCostCompletenessAcrossRecords(t *testing.T) {
 		if priced {
 			usage.Cost = &llm.Cost{Total: 0.02}
 		}
-		if err := appendSessionMessage(t.Context(), s.conversation.store, llm.AssistantMessage{Role: llm.RoleAssistant, API: "test-api", ModelID: s.model.ID, Provider: s.model.Provider, StopReason: llm.StopReasonStop, Usage: usage}); err != nil {
+		if err := appendSessionMessage(t.Context(), s.conversation.store, llm.AssistantMessage{Role: llm.RoleAssistant, API: "test-api", ModelID: s.runtime.model.ID, Provider: s.runtime.model.Provider, StopReason: llm.StopReasonStop, Usage: usage}); err != nil {
 			t.Fatal(err)
 		}
 		u, err = s.ReadUsage(t.Context())

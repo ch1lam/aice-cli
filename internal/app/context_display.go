@@ -40,16 +40,16 @@ func contextWindowInformation(model llm.Model, configuration config.Config) stri
 }
 
 func (s *interactiveSession) contextSnapshot() interaction.DisplayContext {
-	settings := s.settingsSnapshot()
-	return s.contextSnapshotFor(settings.model, settings.systemPrompt)
+	return s.contextSnapshotFor(s.settingsSnapshot())
 }
 
-func (s *interactiveSession) contextSnapshotFor(model llm.Model, systemPrompt string) interaction.DisplayContext {
+// contextSnapshotFor estimates the current history's context under settings.
+func (s *interactiveSession) contextSnapshotFor(settings runtimeSnapshot) interaction.DisplayContext {
 	history, err := s.conversation.sideSnapshot()
 	if err != nil {
-		return interaction.DisplayContext{Window: model.ContextWindow}
+		return interaction.DisplayContext{Window: settings.model.ContextWindow}
 	}
-	return contextDisplay(model, systemPrompt, s.tools, history)
+	return contextDisplay(settings.model, settings.systemPrompt, settings.tools, history)
 }
 
 func contextDisplay(

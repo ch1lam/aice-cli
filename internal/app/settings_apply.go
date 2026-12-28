@@ -150,13 +150,13 @@ func (s *interactiveSession) applySettingsReserved(ctx context.Context, request 
 		}
 	}
 	s.stateMu.Lock()
-	s.configuration = candidate
+	s.runtime.configuration = candidate
 	if shared {
-		s.loop = loop
+		s.runtime.loop = loop
 		if modelErr == nil {
-			s.model = applyContextWindow(model, candidate)
-			s.options = options
-			s.modelErr = nil
+			s.runtime.model = applyContextWindow(model, candidate)
+			s.runtime.options = options
+			s.runtime.modelErr = nil
 		}
 	}
 	s.stateMu.Unlock()

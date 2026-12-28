@@ -61,16 +61,23 @@ func webCommandSession(t *testing.T, backends *webBackends, settingsFile map[str
 		t.Fatal(err)
 	}
 	s := &interactiveSession{
-		application: app, guard: g, guardAdapter: adapter, guardRequests: make(chan interaction.GuardRequest, 1),
-		configuration: configuration, tools: tools, baseTools: base, web: state, systemPrompt: prompt,
-		workspace: workspace, workspacePath: workspace.PhysicalPath(), trustDecision: trust.DecisionUntrusted,
-		providers: defaultProviders(), skills: skill.Catalog{},
+		runtime:       runtimeSnapshot{configuration: configuration, tools: tools, web: state, systemPrompt: prompt},
+		application:   app,
+		guard:         g,
+		guardAdapter:  adapter,
+		guardRequests: make(chan interaction.GuardRequest, 1),
+		baseTools:     base,
+		workspace:     workspace,
+		workspacePath: workspace.PhysicalPath(),
+		trustDecision: trust.DecisionUntrusted,
+		providers:     defaultProviders(),
+		skills:        skill.Catalog{},
 	}
 	loop, err := app.newAgentLoopWithOptions(configuration, tools, agent.WithGuard(adapter))
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.loop = loop
+	s.runtime.loop = loop
 	return s
 }
 
@@ -98,8 +105,8 @@ func TestWebCommandAddsInstanceSavesCredentialAndRebinds(t *testing.T) {
 	// provider "exa") binds through the fake backend without network access.
 	backends.search["exa"] = fakeSearchFactory(search, "exa-rest")
 	s := webCommandSession(t, backends, nil)
-	if toolNames(s.tools)[len(s.tools)-1] != "web_fetch" || slicesContains(toolNames(s.tools), "web_search") {
-		t.Fatalf("initial tools = %v", toolNames(s.tools))
+	if toolNames(s.runtime.tools)[len(s.runtime.tools)-1] != "web_fetch" || slicesContains(toolNames(s.runtime.tools), "web_search") {
+		t.Fatalf("initial tools = %v", toolNames(s.runtime.tools))
 	}
 	status, err := s.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "web"})
 	if err != nil || !strings.Contains(status, "Search source: native for models that support it; other models have no web_search") || !strings.Contains(status, "native: ready") {
@@ -117,7 +124,7 @@ func TestWebCommandAddsInstanceSavesCredentialAndRebinds(t *testing.T) {
 	if len(ui.prompts) != 3 || ui.prompts[0].Menu == nil || len(ui.prompts[0].Menu.Options) != len(webProviders) || ui.prompts[1].Menu == nil || !ui.prompts[2].AllowInput || !strings.Contains(ui.prompts[2].InputLabel, "hidden") {
 		t.Fatalf("prompts = %+v", ui.prompts)
 	}
-	paths := s.configuration.Paths
+	paths := s.runtime.configuration.Paths
 	settingsData, _ := os.ReadFile(paths.GlobalSettings)
 	authData, _ := os.ReadFile(paths.GlobalAuth)
 	if strings.Contains(string(settingsData), "secret-exa-key") || !strings.Contains(string(authData), `"exa-main": "secret-exa-key"`) {
@@ -129,8 +136,8 @@ func TestWebCommandAddsInstanceSavesCredentialAndRebinds(t *testing.T) {
 	if got := s.settingsSnapshot().configuration.Web.Priority; !reflect.DeepEqual(got, []string{"native", "service:exa-main"}) {
 		t.Fatalf("priority = %v", got)
 	}
-	if !slicesContains(toolNames(s.tools), "web_search") || !strings.Contains(s.systemPrompt, "web_search:") {
-		t.Fatalf("tools not rebound: %v", toolNames(s.tools))
+	if !slicesContains(toolNames(s.runtime.tools), "web_search") || !strings.Contains(s.runtime.systemPrompt, "web_search:") {
+		t.Fatalf("tools not rebound: %v", toolNames(s.runtime.tools))
 	}
 	// The Guard now knows the bound fingerprint and allows directly.
 	res, err := s.guard.Check(t.Context(), llm.ToolCall{ID: "c", Name: "web_search", Arguments: json.RawMessage(`{"query":"x"}`)})
@@ -158,10 +165,10 @@ func TestWebCommandAddsInstanceSavesCredentialAndRebinds(t *testing.T) {
 	if output, err := s.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "web", Arguments: "append", Auth: auth}); err != nil || !strings.Contains(output, "Priority: service:exa-main, native") {
 		t.Fatalf("append = %q %v", output, err)
 	}
-	if output, err := s.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "web", Arguments: "fetch"}); err != nil || !strings.Contains(output, "Web fetch: off") || slicesContains(toolNames(s.tools), "web_fetch") {
-		t.Fatalf("fetch toggle = %q %v tools=%v", output, err, toolNames(s.tools))
+	if output, err := s.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "web", Arguments: "fetch"}); err != nil || !strings.Contains(output, "Web fetch: off") || slicesContains(toolNames(s.runtime.tools), "web_fetch") {
+		t.Fatalf("fetch toggle = %q %v tools=%v", output, err, toolNames(s.runtime.tools))
 	}
-	if output, err := s.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "web", Arguments: "search"}); err != nil || !strings.Contains(output, "Web search: off") || slicesContains(toolNames(s.tools), "web_search") {
+	if output, err := s.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "web", Arguments: "search"}); err != nil || !strings.Contains(output, "Web search: off") || slicesContains(toolNames(s.runtime.tools), "web_search") {
 		t.Fatalf("search toggle = %q %v", output, err)
 	}
 	if s.guard.Workspace() == "" {
@@ -193,7 +200,7 @@ func TestWebCommandFailedSaveKeepsSnapshotAndReportsCredential(t *testing.T) {
 	s := webCommandSession(t, backends, map[string]any{"web": map[string]any{"search": map[string]any{"priority": []string{"native"}}}})
 	before := s.settingsSnapshot().configuration.Web
 	// Corrupt the settings file so the patch fails after the credential is stored.
-	if err := os.WriteFile(s.configuration.Paths.GlobalSettings, []byte(`{"web":{"search":{"bogus":true}}}`), 0o600); err != nil {
+	if err := os.WriteFile(s.runtime.configuration.Paths.GlobalSettings, []byte(`{"web":{"search":{"bogus":true}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	_, auth := newScriptedUI("exa", "key", "new-secret")
@@ -201,10 +208,10 @@ func TestWebCommandFailedSaveKeepsSnapshotAndReportsCredential(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "credential saved to") || !strings.Contains(err.Error(), "current Session is unchanged") {
 		t.Fatalf("err = %v", err)
 	}
-	if !reflect.DeepEqual(s.settingsSnapshot().configuration.Web.Priority, before.Priority) || slicesContains(toolNames(s.tools), "web_search") {
+	if !reflect.DeepEqual(s.settingsSnapshot().configuration.Web.Priority, before.Priority) || slicesContains(toolNames(s.runtime.tools), "web_search") {
 		t.Fatal("failed save changed the live snapshot")
 	}
-	authData, _ := os.ReadFile(s.configuration.Paths.GlobalAuth)
+	authData, _ := os.ReadFile(s.runtime.configuration.Paths.GlobalAuth)
 	if !strings.Contains(string(authData), "new-secret") {
 		t.Fatal("credential-only success not persisted")
 	}

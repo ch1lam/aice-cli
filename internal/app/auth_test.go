@@ -28,7 +28,8 @@ func authTestPaths(t *testing.T) config.Paths {
 // dependencies they exercise.
 func newLoginTestSession(paths config.Paths) *interactiveSession {
 	return &interactiveSession{
-		configuration: config.Config{Provider: "deepseek", Paths: paths}, model: deepseek.DefaultModel(), providers: defaultProviders(),
+		runtime:   runtimeSnapshot{configuration: config.Config{Provider: "deepseek", Paths: paths}, model: deepseek.DefaultModel()},
+		providers: defaultProviders(),
 		application: &application{dependencies: dependencies{
 			providers: defaultProviders(),
 			newModel:  func(config.Config) (llm.Streamer, error) { return &recordingModel{response: "ready"}, nil },
@@ -132,7 +133,7 @@ func TestCodexLoginMenuSkipsAPIKeyAndReloadsSavedCredential(t *testing.T) {
 		}
 		return &recordingModel{response: "ready"}, nil
 	}
-	options := loginProviderOptions(runner.providers, runner.configuration)
+	options := loginProviderOptions(runner.providers, runner.runtime.configuration)
 	found := false
 	for _, option := range options {
 		if option.Arguments == "openai-codex" {
@@ -158,7 +159,7 @@ func TestCodexLoginMenuSkipsAPIKeyAndReloadsSavedCredential(t *testing.T) {
 	if _, err := runner.RunSlashCommand(t.Context(), request); err != nil {
 		t.Fatal(err)
 	}
-	if runner.model.Provider != codex.ProviderID || runner.loop == nil {
+	if runner.runtime.model.Provider != codex.ProviderID || runner.runtime.loop == nil {
 		t.Fatal("did not switch current Session to Codex")
 	}
 }

@@ -36,7 +36,7 @@ func TestWebManagementActions(t *testing.T) {
 			case "credential saved preference failed":
 				request.Arguments = "add"
 				_, request.Auth = newScriptedUI("exa", "key", "synthetic-web-key")
-				blockSettingsWrites(t, s.configuration.Paths)
+				blockSettingsWrites(t, s.runtime.configuration.Paths)
 			}
 			wantRevision, wantResources := uint64(0), uint64(0)
 			if scenario == "toggle" {
@@ -54,22 +54,22 @@ func TestWebManagementActions(t *testing.T) {
 				t.Error("Web revisions do not reflect committed/published effects")
 			}
 			if scenario == "toggle" {
-				loaded, loadErr := config.LoadFiles(s.configuration.Paths, config.LoadOptions{})
-				if err != nil || loadErr != nil || loaded.Web.FetchEnabled || s.configuration.Web.FetchEnabled || slicesContains(toolNames(s.tools), "web_fetch") || s.loop == before.loop || !strings.Contains(output, "Web fetch: off (saved)") {
+				loaded, loadErr := config.LoadFiles(s.runtime.configuration.Paths, config.LoadOptions{})
+				if err != nil || loadErr != nil || loaded.Web.FetchEnabled || s.runtime.configuration.Web.FetchEnabled || slicesContains(toolNames(s.runtime.tools), "web_fetch") || s.runtime.loop == before.loop || !strings.Contains(output, "Web fetch: off (saved)") {
 					t.Fatalf("toggle did not save and publish: %q, %v, %v", output, err, loadErr)
 				}
 			} else {
-				if err == nil || output != "" || !reflect.DeepEqual(s.configuration.Web, before.configuration.Web) || !reflect.DeepEqual(toolNames(s.tools), toolNames(before.tools)) || s.loop != before.loop || s.systemPrompt != before.systemPrompt {
+				if err == nil || output != "" || !reflect.DeepEqual(s.runtime.configuration.Web, before.configuration.Web) || !reflect.DeepEqual(toolNames(s.runtime.tools), toolNames(before.tools)) || s.runtime.loop != before.loop || s.runtime.systemPrompt != before.systemPrompt {
 					t.Fatalf("failed action changed published resources: %q, %v", output, err)
 				}
-				if _, statErr := os.Stat(s.configuration.Paths.GlobalSettings); !errors.Is(statErr, os.ErrNotExist) {
+				if _, statErr := os.Stat(s.runtime.configuration.Paths.GlobalSettings); !errors.Is(statErr, os.ErrNotExist) {
 					t.Fatalf("failed action saved preferences: %v", statErr)
 				}
 				if scenario == "cancel" && !errors.Is(err, context.Canceled) || scenario == "invalid" && !strings.Contains(err.Error(), "unknown web action") {
 					t.Fatalf("unexpected failure: %v", err)
 				}
 				if scenario == "credential saved preference failed" {
-					data, readErr := os.ReadFile(s.configuration.Paths.GlobalAuth)
+					data, readErr := os.ReadFile(s.runtime.configuration.Paths.GlobalAuth)
 					if readErr != nil || !strings.Contains(string(data), "synthetic-web-key") || !strings.Contains(err.Error(), "credential saved to") {
 						t.Fatalf("credential-only success lost: %v, %v", err, readErr)
 					}
@@ -103,9 +103,9 @@ func TestBrowserPresetActions(t *testing.T) {
 		}
 		choices := func() (bool, browser.Target) {
 			t.Helper()
-			server, exists := s.configuration.MCP.Servers[browserServiceKey]
-			if !exists || !server.Enabled || s.configuration.MCP.ConnectionDecision(browserServiceKey) != config.MCPConnectionAllow || server.Settings.Command != bin {
-				t.Fatalf("service = %+v approval=%s", server, s.configuration.MCP.ConnectionDecision(browserServiceKey))
+			server, exists := s.runtime.configuration.MCP.Servers[browserServiceKey]
+			if !exists || !server.Enabled || s.runtime.configuration.MCP.ConnectionDecision(browserServiceKey) != config.MCPConnectionAllow || server.Settings.Command != bin {
+				t.Fatalf("service = %+v approval=%s", server, s.runtime.configuration.MCP.ConnectionDecision(browserServiceKey))
 			}
 			return browser.Options(server.Settings)
 		}
@@ -121,12 +121,12 @@ func TestBrowserPresetActions(t *testing.T) {
 		if headed, target := choices(); headed || target != (browser.Target{}) {
 			t.Fatal("setup did not use a separate headless browser")
 		}
-		if status, _, _ := presetStatus(s.configuration, s.mcp, browserServiceKey); status != "failed" {
+		if status, _, _ := presetStatus(s.runtime.configuration, s.runtime.mcp, browserServiceKey); status != "failed" {
 			t.Fatalf("status = %q", status)
 		}
 		// Once the helper works, repeating setup over the unchanged definition
 		// replaces the cached failure with a live connection.
-		s.mcp.open = func(context.Context, mcpclient.Config) (mcpOwnedConnection, error) {
+		s.runtime.mcp.open = func(context.Context, mcpclient.Config) (mcpOwnedConnection, error) {
 			return &mcpOwnedFixture{mcpCatalogFixture: mcpCatalogFixture{items: []mcpclient.Tool{catalogFixtureTool("open", "Open a page")}}}, nil
 		}
 		resources := s.lifecycle.resourceRevision
@@ -138,7 +138,7 @@ func TestBrowserPresetActions(t *testing.T) {
 		if s.lifecycle.resourceRevision == resources {
 			t.Fatal("repair published resources without invalidating held snapshots")
 		}
-		if status, _, _ := presetStatus(s.configuration, s.mcp, browserServiceKey); status != "ready · 1 tools" {
+		if status, _, _ := presetStatus(s.runtime.configuration, s.runtime.mcp, browserServiceKey); status != "ready · 1 tools" {
 			t.Fatalf("status after repair = %q", status)
 		}
 		act("headed")
@@ -157,7 +157,7 @@ func TestBrowserPresetActions(t *testing.T) {
 		if _, target := choices(); target != (browser.Target{}) {
 			t.Fatal("separate browser not restored")
 		}
-		if result := act("disable"); !result.Committed || s.configuration.MCP.Servers[browserServiceKey].Enabled {
+		if result := act("disable"); !result.Committed || s.runtime.configuration.MCP.Servers[browserServiceKey].Enabled {
 			t.Fatal("disable did not take effect")
 		}
 	})

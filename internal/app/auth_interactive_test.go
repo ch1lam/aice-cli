@@ -89,15 +89,15 @@ func TestInteractiveAccountLogin(t *testing.T) {
 			}
 			switch test.method {
 			case "cancel":
-				if !errors.Is(err, context.Canceled) || configured || runner.configuration.Provider != "deepseek" {
+				if !errors.Is(err, context.Canceled) || configured || runner.runtime.configuration.Provider != "deepseek" {
 					t.Fatal("cancel changed account state")
 				}
 			case "save failure":
-				if err == nil || !strings.Contains(err.Error(), "account credential saved, but provider preferences and selection were not changed") || !configured || runner.configuration.Provider != "deepseek" || runner.model.Provider != deepseek.ProviderID || runner.loop != nil {
+				if err == nil || !strings.Contains(err.Error(), "account credential saved, but provider preferences and selection were not changed") || !configured || runner.runtime.configuration.Provider != "deepseek" || runner.runtime.model.Provider != deepseek.ProviderID || runner.runtime.loop != nil {
 					t.Fatalf("credential-only success was not preserved: %v", err)
 				}
 			default:
-				if err != nil || !configured || runner.loop == nil || runner.model.Provider != test.provider {
+				if err != nil || !configured || runner.runtime.loop == nil || runner.runtime.model.Provider != test.provider {
 					t.Fatalf("login did not activate current Session: %v", err)
 				}
 			}

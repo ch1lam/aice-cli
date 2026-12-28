@@ -289,15 +289,15 @@ func TestMCPOAuthSettingsPublishesLoginAndLogout(t *testing.T) {
 			}
 			return nil
 		}}
-		old := s.mcp.Connections()["user:docs"]
+		old := s.runtime.mcp.Connections()["user:docs"]
 		revision, _ := s.settingsStatus()
 		result, err := s.RunSettingsAction(ctx, revision, interaction.CommandRequest{Name: "mcp", Arguments: "login user:docs", Auth: ui})
-		if err != nil || !result.Committed || !result.Applied || s.mcp.Connections()["user:docs"] == old {
+		if err != nil || !result.Committed || !result.Applied || s.runtime.mcp.Connections()["user:docs"] == old {
 			t.Fatal("login not published", err)
 		}
-		server := s.configuration.MCP.Servers["user:docs"]
+		server := s.runtime.configuration.MCP.Servers["user:docs"]
 		credential, ok := server.OAuthCredentials()
-		if !ok || s.configuration.MCP.ConnectionDecision(server.Key) != config.MCPConnectionAsk {
+		if !ok || s.runtime.configuration.MCP.ConnectionDecision(server.Key) != config.MCPConnectionAsk {
 			t.Fatal("login granted connection")
 		}
 		assertMCPCallbackClosed(t, credential.RedirectURI)
@@ -306,7 +306,7 @@ func TestMCPOAuthSettingsPublishesLoginAndLogout(t *testing.T) {
 		if err != nil || !result.Committed || !result.Applied {
 			t.Fatal("logout not published", err)
 		}
-		if _, ok := s.configuration.MCP.Servers[server.Key].OAuthCredentials(); ok || s.conversation.store != nil {
+		if _, ok := s.runtime.configuration.MCP.Servers[server.Key].OAuthCredentials(); ok || s.conversation.store != nil {
 			t.Fatal("logout retained login or created transcript")
 		}
 	})

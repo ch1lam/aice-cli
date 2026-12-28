@@ -123,7 +123,7 @@ func TestMCPPermissionSettingsInvalidatesOldCatalog(t *testing.T) {
 		if _, err := act("approve", "confirm"); err != nil {
 			t.Fatal(err)
 		}
-		_, old, err := s.mcp.bindRun(ctx, llm.Model{})
+		_, old, err := s.runtime.mcp.bindRun(ctx, llm.Model{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -136,7 +136,7 @@ func TestMCPPermissionSettingsInvalidatesOldCatalog(t *testing.T) {
 		if err != nil || !result.Applied || !result.Committed || old.catalog.Check(ctx, found.Selected[0]) == nil {
 			t.Fatal("saved rule did not replace runtime", result, err)
 		}
-		_, fresh, err := s.mcp.bindRun(ctx, llm.Model{})
+		_, fresh, err := s.runtime.mcp.bindRun(ctx, llm.Model{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -162,9 +162,9 @@ func TestMCPPermissionSettingsInvalidatesOldCatalog(t *testing.T) {
 		if permit.Validate(ctx) == nil || fresh.catalog.Check(ctx, selected.Selected[0]) == nil {
 			t.Fatal("removed rule retained old permit/catalog")
 		}
-		oldOwner := s.mcp
+		oldOwner := s.runtime.mcp
 		cancelled, cancelErr := act("permission", "allow", "0", "cancel")
-		if cancelErr == nil || cancelled.Committed || s.mcp != oldOwner || len(s.configuration.MCP.Permissions("user:docs")) != 0 {
+		if cancelErr == nil || cancelled.Committed || s.runtime.mcp != oldOwner || len(s.runtime.configuration.MCP.Permissions("user:docs")) != 0 {
 			t.Fatal("canceled permission changed authority")
 		}
 		if calls.Load() != 0 || s.conversation.store != nil {

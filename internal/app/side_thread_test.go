@@ -73,14 +73,10 @@ func newSideHarness(
 		t.Fatalf("newAgentLoopWithOptions() error = %v", err)
 	}
 	harness.session = &interactiveSession{
-		application:   harness.application,
-		loop:          loop,
-		conversation:  conversationState{store: harness.store},
-		model:         model,
-		options:       llm.StreamOptions{Thinking: llm.ClampThinkingLevel(model, configuration.Thinking)},
-		configuration: configuration,
-		systemPrompt:  "side harness system prompt",
-		providers:     defaultProviders(),
+		runtime:      runtimeSnapshot{loop: loop, model: model, options: llm.StreamOptions{Thinking: llm.ClampThinkingLevel(model, configuration.Thinking)}, configuration: configuration, systemPrompt: "side harness system prompt"},
+		application:  harness.application,
+		conversation: conversationState{store: harness.store},
+		providers:    defaultProviders(),
 	}
 	t.Cleanup(func() {
 		if err := harness.store.Close(); err != nil {
@@ -210,7 +206,7 @@ func TestSideThreadFreezesNonemptySnapshotAndSettings(t *testing.T) {
 		ContextWindow: 65_536,
 		MaxTokens:     8_192,
 	}
-	harness.session.model = model
+	harness.session.runtime.model = model
 
 	// Commit one parent interaction before the side thread exists.
 	if err := runInteractive(t.Context(), harness.session, "main question", nil); err != nil {
@@ -218,7 +214,7 @@ func TestSideThreadFreezesNonemptySnapshotAndSettings(t *testing.T) {
 	}
 
 	temperature := 0.7
-	harness.session.options.Temperature = &temperature
+	harness.session.runtime.options.Temperature = &temperature
 
 	factoryCallsAfterMain := harness.factoryCalls.Load()
 	_, side, err := harness.session.CreateSideThread("side question")
@@ -232,8 +228,8 @@ func TestSideThreadFreezesNonemptySnapshotAndSettings(t *testing.T) {
 	}
 
 	// Mutate every parent-owned value the side thread must have frozen.
-	harness.session.systemPrompt = "changed system prompt"
-	harness.session.configuration.Model = "changed-model"
+	harness.session.runtime.systemPrompt = "changed system prompt"
+	harness.session.runtime.configuration.Model = "changed-model"
 	model.ThinkingLevelMap[llm.ThinkingLevelOff] = llm.ThinkingValue("xhigh")
 	model.InputModalities[0] = llm.InputModalityUnknown
 	temperature = 0.9

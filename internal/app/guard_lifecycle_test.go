@@ -26,10 +26,10 @@ func TestInteractiveSessionNewResetsGrantsAfterDetach(t *testing.T) {
 		}
 	})
 	runner := &interactiveSession{
-		guard: gate, guardAdapter: adapter,
+		runtime:      runtimeSnapshot{loop: mustAppLoop(t, &recordingModel{response: "answer"}, nil), model: deepseek.DefaultModel()},
+		guard:        gate,
+		guardAdapter: adapter,
 		conversation: conversationState{store: store},
-		loop:         mustAppLoop(t, &recordingModel{response: "answer"}, nil),
-		model:        deepseek.DefaultModel(),
 	}
 	call := llm.ToolCall{ID: "check", Name: "bash", Arguments: mustCommandArgs(t, "git push")}
 	gate.AllowCommandSession("git push")

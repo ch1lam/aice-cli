@@ -89,7 +89,7 @@ func TestInteractiveSessionNewRunCreatesSessionLazily(t *testing.T) {
 	if err != nil {
 		t.Fatalf("agent.NewLoop() error = %v", err)
 	}
-	runner := &interactiveSession{loop: loop, workspace: workspace}
+	runner := &interactiveSession{runtime: runtimeSnapshot{loop: loop}, workspace: workspace}
 	defer func() {
 		if runner.conversation.store != nil {
 			if err := runner.conversation.store.Close(); err != nil {

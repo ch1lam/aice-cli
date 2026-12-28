@@ -99,6 +99,7 @@ func waitForSettingsChange(t *testing.T, s *interactiveSession, done <-chan erro
 func newAPIKeyLoginSession(t *testing.T, model llm.Model, configuration config.Config) *interactiveSession {
 	configuration.Paths = authTestPaths(t)
 	return &interactiveSession{
+		runtime: runtimeSnapshot{model: model, options: llm.StreamOptions{Thinking: llm.ThinkingLevelMedium}, configuration: configuration},
 		application: &application{dependencies: dependencies{
 			saveAPIKey: func(string, string) (string, error) { return "/global/auth.json", nil },
 			newModel: func(config.Config) (agent.Model, error) {
@@ -106,10 +107,7 @@ func newAPIKeyLoginSession(t *testing.T, model llm.Model, configuration config.C
 			},
 			providers: defaultProviders(),
 		}},
-		model:         model,
-		options:       llm.StreamOptions{Thinking: llm.ThinkingLevelMedium},
-		configuration: configuration,
-		providers:     defaultProviders(),
+		providers: defaultProviders(),
 	}
 }
 
@@ -421,15 +419,13 @@ func TestInteractiveSessionSlashCommandsExposeSelectionMenus(t *testing.T) {
 		t.Fatal("DeepSeek V4 Pro test model is unavailable")
 	}
 	runner := &interactiveSession{
-		conversation: conversationState{store: store},
-		model:        selectedModel,
-		options: llm.StreamOptions{
+		runtime: runtimeSnapshot{model: selectedModel, options: llm.StreamOptions{
 			Thinking: llm.ThinkingLevelHigh,
-		},
-		configuration: config.Config{
+		}, configuration: config.Config{
 			Provider: string(deepseek.ProviderID),
-		},
-		providers: defaultProviders(),
+		}},
+		conversation: conversationState{store: store},
+		providers:    defaultProviders(),
 	}
 
 	commands := runner.SlashCommands()
@@ -535,10 +531,10 @@ func TestInteractiveSessionLoginMenuSeparatesSavedCredentialActions(
 	t.Parallel()
 
 	runner := &interactiveSession{
-		configuration: config.Config{
+		runtime: runtimeSnapshot{configuration: config.Config{
 			Provider: string(deepseek.ProviderID),
 			APIKeys:  map[string]string{"deepseek": "saved-deepseek-key"},
-		},
+		}},
 		providers: defaultProviders(),
 	}
 
@@ -605,12 +601,10 @@ func TestInteractiveSessionSlashCommandCompactsAndReloadsHistory(
 		providers:                  defaultProviders(),
 	}}
 	runner := &interactiveSession{
-		application:   application,
-		conversation:  conversationState{store: store, history: history},
-		configuration: config.Config{Provider: string(deepseek.ProviderID), Model: deepseek.ModelV4Flash, APIKeys: map[string]string{"deepseek": "session-key"}, Thinking: llm.ThinkingLevelHigh, Paths: authTestPaths(t)},
-		model:         deepseek.DefaultModel(),
-		options:       llm.StreamOptions{Thinking: llm.ThinkingLevelHigh},
-		providers:     defaultProviders(),
+		runtime:      runtimeSnapshot{configuration: config.Config{Provider: string(deepseek.ProviderID), Model: deepseek.ModelV4Flash, APIKeys: map[string]string{"deepseek": "session-key"}, Thinking: llm.ThinkingLevelHigh, Paths: authTestPaths(t)}, model: deepseek.DefaultModel(), options: llm.StreamOptions{Thinking: llm.ThinkingLevelHigh}},
+		application:  application,
+		conversation: conversationState{store: store, history: history},
+		providers:    defaultProviders(),
 	}
 	if _, err := runner.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "model", Arguments: deepseek.ModelV4Pro}); err != nil {
 		t.Fatal(err)
@@ -855,18 +849,16 @@ func TestInteractiveSessionSlashCommandsPersistRuntimeSettings(t *testing.T) {
 	t.Parallel()
 
 	runner := &interactiveSession{
-		application: &application{},
-		model:       deepseek.DefaultModel(),
-		options: llm.StreamOptions{
+		runtime: runtimeSnapshot{model: deepseek.DefaultModel(), options: llm.StreamOptions{
 			Thinking: llm.ThinkingLevelMedium,
-		},
-		configuration: config.Config{
+		}, configuration: config.Config{
 			Provider: string(deepseek.ProviderID),
 			Model:    deepseek.ModelV4Flash,
 			APIKeys:  map[string]string{"deepseek": "secret"},
 			Paths:    authTestPaths(t),
-		},
-		providers: defaultProviders(),
+		}},
+		application: &application{},
+		providers:   defaultProviders(),
 	}
 
 	output, err := runner.RunSlashCommand(
@@ -904,7 +896,7 @@ func TestInteractiveSessionSlashCommandsPersistRuntimeSettings(t *testing.T) {
 		string(config.SettingModel):    deepseek.ModelV4Pro,
 		string(config.SettingThinking): "off",
 	}
-	if saved := savedPreferences(t, runner.configuration.Paths); !reflect.DeepEqual(saved, wantSaved) {
+	if saved := savedPreferences(t, runner.runtime.configuration.Paths); !reflect.DeepEqual(saved, wantSaved) {
 		t.Errorf("saved settings = %#v, want %#v", saved, wantSaved)
 	}
 }
@@ -937,10 +929,10 @@ func TestInteractiveSessionLoginCanRetryAfterPersistenceFailure(t *testing.T) {
 	); !errors.Is(err, wantErr) {
 		t.Fatalf("first /login error = %v, want persistence failure", err)
 	}
-	if runner.loop != nil || runner.RuntimeState().APIKeyConfigured {
+	if runner.runtime.loop != nil || runner.RuntimeState().APIKeyConfigured {
 		t.Fatal("failed /login changed runtime authentication state")
 	}
-	if saved := savedPreferences(t, runner.configuration.Paths); len(saved) != 0 {
+	if saved := savedPreferences(t, runner.runtime.configuration.Paths); len(saved) != 0 {
 		t.Fatalf("failed /login persisted settings: %v", saved)
 	}
 
@@ -948,10 +940,10 @@ func TestInteractiveSessionLoginCanRetryAfterPersistenceFailure(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second /login error = %v", err)
 	}
-	if runner.loop == nil || !runner.RuntimeState().APIKeyConfigured {
+	if runner.runtime.loop == nil || !runner.RuntimeState().APIKeyConfigured {
 		t.Fatal("second /login did not enable current Session")
 	}
-	if got, want := savedPreferences(t, runner.configuration.Paths), map[string]any{
+	if got, want := savedPreferences(t, runner.runtime.configuration.Paths), map[string]any{
 		string(config.SettingProvider): string(deepseek.ProviderID),
 	}; !reflect.DeepEqual(got, want) {
 		t.Errorf("persisted settings = %v, want %v", got, want)
@@ -965,14 +957,13 @@ func TestInteractiveSessionOpencodeMenusAndModelSelection(t *testing.T) {
 	t.Parallel()
 
 	runner := &interactiveSession{
-		application: &application{},
-		model:       opencode.DefaultModel(),
-		configuration: config.Config{
+		runtime: runtimeSnapshot{model: opencode.DefaultModel(), configuration: config.Config{
 			Provider: string(opencode.ProviderID),
 			Model:    opencode.DefaultModel().ID,
 			Paths:    authTestPaths(t),
-		},
-		providers: defaultProviders(),
+		}},
+		application: &application{},
+		providers:   defaultProviders(),
 	}
 
 	commands := runner.SlashCommands()
@@ -992,8 +983,8 @@ func TestInteractiveSessionOpencodeMenusAndModelSelection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("/model error = %v", err)
 	}
-	if runner.model.ID != "kimi-k3.1-pro" || runner.model.Provider != opencode.ProviderID {
-		t.Errorf("/model selected = %#v, want kimi-k3.1-pro via opencode-go", runner.model)
+	if runner.runtime.model.ID != "kimi-k3.1-pro" || runner.runtime.model.Provider != opencode.ProviderID {
+		t.Errorf("/model selected = %#v, want kimi-k3.1-pro via opencode-go", runner.runtime.model)
 	}
 	if !strings.Contains(output, "kimi-k3.1-pro") {
 		t.Errorf("/model output = %q, want kimi-k3.1-pro", output)
@@ -1004,14 +995,13 @@ func TestInteractiveSessionThinkingKeepsRequestedLevelAndClampsPerModel(t *testi
 	t.Parallel()
 
 	runner := &interactiveSession{
-		application: &application{},
-		model:       opencode.DefaultModel(),
-		configuration: config.Config{
+		runtime: runtimeSnapshot{model: opencode.DefaultModel(), configuration: config.Config{
 			Provider: string(opencode.ProviderID),
 			Model:    opencode.DefaultModel().ID,
 			Paths:    authTestPaths(t),
-		},
-		providers: defaultProviders(),
+		}},
+		application: &application{},
+		providers:   defaultProviders(),
 	}
 
 	if _, err := runner.RunSlashCommand(t.Context(), interaction.CommandRequest{
@@ -1020,16 +1010,16 @@ func TestInteractiveSessionThinkingKeepsRequestedLevelAndClampsPerModel(t *testi
 	}); err != nil {
 		t.Fatalf("/thinking error = %v", err)
 	}
-	if runner.configuration.Thinking != llm.ThinkingLevelXHigh {
-		t.Errorf("stored thinking = %q, want the requested xhigh", runner.configuration.Thinking)
+	if runner.runtime.configuration.Thinking != llm.ThinkingLevelXHigh {
+		t.Errorf("stored thinking = %q, want the requested xhigh", runner.runtime.configuration.Thinking)
 	}
-	if runner.options.Thinking != llm.ThinkingLevelMax {
+	if runner.runtime.options.Thinking != llm.ThinkingLevelMax {
 		t.Errorf(
 			"effective thinking = %q, want max (DeepSeek clamps xhigh up to max)",
-			runner.options.Thinking,
+			runner.runtime.options.Thinking,
 		)
 	}
-	if got, want := savedPreferences(t, runner.configuration.Paths), map[string]any{
+	if got, want := savedPreferences(t, runner.runtime.configuration.Paths), map[string]any{
 		string(config.SettingThinking): "xhigh",
 	}; !reflect.DeepEqual(got, want) {
 		t.Errorf("saved settings = %#v, want %#v", got, want)
@@ -1043,13 +1033,13 @@ func TestInteractiveSessionThinkingKeepsRequestedLevelAndClampsPerModel(t *testi
 	}); err != nil {
 		t.Fatalf("/model error = %v", err)
 	}
-	if runner.options.Thinking != llm.ThinkingLevelXHigh {
+	if runner.runtime.options.Thinking != llm.ThinkingLevelXHigh {
 		t.Errorf(
 			"effective thinking after switch = %q, want xhigh on gpt-5.6-luna",
-			runner.options.Thinking,
+			runner.runtime.options.Thinking,
 		)
 	}
-	if got, want := savedPreferences(t, runner.configuration.Paths), map[string]any{
+	if got, want := savedPreferences(t, runner.runtime.configuration.Paths), map[string]any{
 		string(config.SettingThinking): "xhigh",
 		string(config.SettingModel):    "gpt-5.6-luna",
 	}; !reflect.DeepEqual(got, want) {
@@ -1063,10 +1053,10 @@ func TestInteractiveSessionThinkingKeepsRequestedLevelAndClampsPerModel(t *testi
 	}); err != nil {
 		t.Fatalf("/model error = %v", err)
 	}
-	if runner.options.Thinking != llm.ThinkingLevelMax {
+	if runner.runtime.options.Thinking != llm.ThinkingLevelMax {
 		t.Errorf(
 			"effective thinking on glm-5.3 = %q, want max (xhigh clamps up to max)",
-			runner.options.Thinking,
+			runner.runtime.options.Thinking,
 		)
 	}
 }
@@ -1100,22 +1090,22 @@ func TestInteractiveSessionLoginOpencode(t *testing.T) {
 			savedKey,
 		)
 	}
-	if runner.configuration.APIKeys["opencode-go"] != "opencode-secret" {
+	if runner.runtime.configuration.APIKeys["opencode-go"] != "opencode-secret" {
 		t.Errorf(
 			"configuration OpenCode Go API key = %q, want opencode-secret",
-			runner.configuration.APIKeys["opencode-go"],
+			runner.runtime.configuration.APIKeys["opencode-go"],
 		)
 	}
-	if runner.model.Provider != opencode.ProviderID {
+	if runner.runtime.model.Provider != opencode.ProviderID {
 		t.Errorf(
 			"runner.model.Provider = %q, want opencode-go after login",
-			runner.model.Provider,
+			runner.runtime.model.Provider,
 		)
 	}
 	if !runner.RuntimeState().APIKeyConfigured {
 		t.Error("RuntimeState().APIKeyConfigured = false, want true")
 	}
-	if got, want := savedPreferences(t, runner.configuration.Paths), map[string]any{
+	if got, want := savedPreferences(t, runner.runtime.configuration.Paths), map[string]any{
 		string(config.SettingProvider): string(opencode.ProviderID),
 	}; !reflect.DeepEqual(got, want) {
 		t.Errorf(
@@ -1164,16 +1154,16 @@ func TestInteractiveSessionLoginUsesSavedCredentialWithoutSaving(t *testing.T) {
 			modelConfiguration.APIKeys["opencode-go"],
 		)
 	}
-	if runner.configuration.Provider != string(opencode.ProviderID) {
+	if runner.runtime.configuration.Provider != string(opencode.ProviderID) {
 		t.Errorf(
 			"configuration.Provider = %q, want opencode-go",
-			runner.configuration.Provider,
+			runner.runtime.configuration.Provider,
 		)
 	}
-	if runner.model.Provider != opencode.ProviderID {
-		t.Errorf("runner.model.Provider = %q, want opencode-go", runner.model.Provider)
+	if runner.runtime.model.Provider != opencode.ProviderID {
+		t.Errorf("runner.runtime.model.Provider = %q, want opencode-go", runner.runtime.model.Provider)
 	}
-	if got, want := savedPreferences(t, runner.configuration.Paths), map[string]any{
+	if got, want := savedPreferences(t, runner.runtime.configuration.Paths), map[string]any{
 		string(config.SettingProvider): string(opencode.ProviderID),
 		string(config.SettingModel):    opencode.DefaultModel().ID,
 	}; !reflect.DeepEqual(got, want) {
@@ -1204,26 +1194,26 @@ func TestInteractiveSessionLoginPersistsProviderAndFallsBackModel(t *testing.T) 
 	if err != nil {
 		t.Fatalf("/login error = %v", err)
 	}
-	if runner.configuration.Provider != string(opencode.ProviderID) {
+	if runner.runtime.configuration.Provider != string(opencode.ProviderID) {
 		t.Errorf(
 			"configuration.Provider = %q, want opencode-go",
-			runner.configuration.Provider,
+			runner.runtime.configuration.Provider,
 		)
 	}
-	if runner.configuration.Model != opencode.DefaultModel().ID {
+	if runner.runtime.configuration.Model != opencode.DefaultModel().ID {
 		t.Errorf(
 			"configuration.Model = %q, want the opencode-go default %q",
-			runner.configuration.Model,
+			runner.runtime.configuration.Model,
 			opencode.DefaultModel().ID,
 		)
 	}
-	if runner.model.Provider != opencode.ProviderID {
+	if runner.runtime.model.Provider != opencode.ProviderID {
 		t.Errorf(
 			"runner.model.Provider = %q, want opencode-go after login",
-			runner.model.Provider,
+			runner.runtime.model.Provider,
 		)
 	}
-	if got, want := savedPreferences(t, runner.configuration.Paths), map[string]any{
+	if got, want := savedPreferences(t, runner.runtime.configuration.Paths), map[string]any{
 		string(config.SettingProvider): string(opencode.ProviderID),
 		string(config.SettingModel):    opencode.DefaultModel().ID,
 	}; !reflect.DeepEqual(got, want) {
@@ -1317,15 +1307,13 @@ func TestInteractiveSessionLoopRebuildPreservesGuardContext(t *testing.T) {
 					providers: defaultProviders(),
 				}}
 				runner := &interactiveSession{
-					application: application,
-					model:       deepseek.DefaultModel(),
-					configuration: config.Config{
+					runtime: runtimeSnapshot{model: deepseek.DefaultModel(), configuration: config.Config{
 						Provider: string(deepseek.ProviderID),
 						Model:    deepseek.ModelV4Flash,
 						APIKeys:  map[string]string{"deepseek": "deepseek-key", "opencode-go": "opencode-key"},
 						Paths:    authTestPaths(t),
-					},
-					tools:         []agent.Tool{readTool},
+					}, tools: []agent.Tool{readTool}},
+					application:   application,
 					providers:     defaultProviders(),
 					guard:         gate,
 					guardAdapter:  adapter,
@@ -1349,8 +1337,8 @@ func TestInteractiveSessionLoopRebuildPreservesGuardContext(t *testing.T) {
 				defer cancel()
 				done := make(chan runOutcome, 1)
 				go func() {
-					result, err := runner.loop.Run(runCtx, agent.RunInput{
-						Model:  runner.model,
+					result, err := runner.runtime.loop.Run(runCtx, agent.RunInput{
+						Model:  runner.runtime.model,
 						Prompt: prompt,
 					}, nil)
 					done <- runOutcome{result: result, err: err}

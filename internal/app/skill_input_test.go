@@ -77,8 +77,13 @@ func TestAttachedSkillDeliveryAndSessionRetainAcceptedSnapshot(t *testing.T) {
 	path := filepath.Join(root, "session.jsonl")
 	store := createAppTestSession(t, path, root)
 	t.Cleanup(func() { _ = store.Close() })
-	s := &interactiveSession{loop: loop, model: openai.DefaultModel(), workspace: workspace, guardAdapter: gate,
-		skills: catalog, conversation: conversationState{store: store}}
+	s := &interactiveSession{
+		runtime:      runtimeSnapshot{loop: loop, model: openai.DefaultModel()},
+		workspace:    workspace,
+		guardAdapter: gate,
+		skills:       catalog,
+		conversation: conversationState{store: store},
+	}
 	active, err := s.NewRun(t.Context(), interaction.RunInput{Prompt: "initial", Skills: []string{"review"}}, nil)
 	if err != nil {
 		t.Fatal(err)

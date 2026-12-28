@@ -34,8 +34,8 @@ func TestLoginEffectsKeepOrInvalidateHeldRuns(t *testing.T) {
 			h := newSideHarness(t, func() (agent.Model, error) { return &recordingModel{response: "answer"}, nil })
 			s := h.session
 			paths := authTestPaths(t)
-			s.configuration.Paths = paths
-			if err := config.SaveAPIKeyFile(paths, "deepseek", s.configuration.APIKeys["deepseek"]); err != nil {
+			s.runtime.configuration.Paths = paths
+			if err := config.SaveAPIKeyFile(paths, "deepseek", s.runtime.configuration.APIKeys["deepseek"]); err != nil {
 				t.Fatal(err)
 			}
 			expiry := time.Now().UTC().Add(time.Hour)
@@ -60,7 +60,7 @@ func TestLoginEffectsKeepOrInvalidateHeldRuns(t *testing.T) {
 				return model, nil
 			}
 			var err error
-			s.loop, err = s.sessionLoop(s.configuration, s.tools)
+			s.runtime.loop, err = s.sessionLoop(s.runtime.configuration, s.runtime.tools)
 			if err != nil {
 				t.Fatal(err)
 			}

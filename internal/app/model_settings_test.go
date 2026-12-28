@@ -67,7 +67,7 @@ func TestModelSettingsEntryPoints(t *testing.T) {
 						t.Fatal(err)
 					}
 					originalLoop := new(agent.Loop)
-					s := &interactiveSession{providers: defaultProviders(), configuration: configuration, model: model, options: options, loop: originalLoop}
+					s := &interactiveSession{runtime: runtimeSnapshot{configuration: configuration, model: model, options: options, loop: originalLoop}, providers: defaultProviders()}
 					rebuilds := 0
 					s.application = &application{dependencies: dependencies{
 						providers: defaultProviders(),
@@ -94,7 +94,7 @@ func TestModelSettingsEntryPoints(t *testing.T) {
 						if err == nil || (selection.wantError != "" && !strings.Contains(err.Error(), selection.wantError)) {
 							t.Fatalf("error = %v", err)
 						}
-						if revision != 0 || result.Committed || result.Applied || !reflect.DeepEqual(s.configuration, configuration) || s.loop != originalLoop || !reflect.DeepEqual(s.model, model) || !reflect.DeepEqual(s.options, options) {
+						if revision != 0 || result.Committed || result.Applied || !reflect.DeepEqual(s.runtime.configuration, configuration) || s.runtime.loop != originalLoop || !reflect.DeepEqual(s.runtime.model, model) || !reflect.DeepEqual(s.runtime.options, options) {
 							t.Fatal("failed selection published state")
 						}
 						if len(savedPreferences(t, configuration.Paths)) != 0 {
@@ -115,10 +115,10 @@ func TestModelSettingsEntryPoints(t *testing.T) {
 					if saved := savedPreferences(t, configuration.Paths); err != nil || revision != 1 || !reflect.DeepEqual(saved, wantSaved) {
 						t.Fatalf("save error=%v revision=%d saved=%v", err, revision, saved)
 					}
-					if s.configuration.Provider != selection.provider || s.model.ID != selection.model || s.configuration.Model != selection.model || s.configuration.Thinking != selection.requested || s.options.Thinking != selection.effective {
-						t.Fatalf("selection = %s/%s requested=%s effective=%s", s.configuration.Provider, s.model.ID, s.configuration.Thinking, s.options.Thinking)
+					if s.runtime.configuration.Provider != selection.provider || s.runtime.model.ID != selection.model || s.runtime.configuration.Model != selection.model || s.runtime.configuration.Thinking != selection.requested || s.runtime.options.Thinking != selection.effective {
+						t.Fatalf("selection = %s/%s requested=%s effective=%s", s.runtime.configuration.Provider, s.runtime.model.ID, s.runtime.configuration.Thinking, s.runtime.options.Thinking)
 					}
-					if (rebuilds == 1) != selection.rebuild || (s.loop != originalLoop) != selection.rebuild {
+					if (rebuilds == 1) != selection.rebuild || (s.runtime.loop != originalLoop) != selection.rebuild {
 						t.Fatalf("unexpected loop replacement: %d", rebuilds)
 					}
 					if entry == "settings" {

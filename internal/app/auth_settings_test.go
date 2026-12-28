@@ -38,15 +38,15 @@ func TestAccountLoginPreservesPartialCommit(t *testing.T) {
 			}
 			switch outcome {
 			case "success":
-				if err != nil || !loaded.CodexCredentials.Configured() || loaded.Provider != "openai-codex" || s.configuration.Provider != "openai-codex" || s.loop == nil {
+				if err != nil || !loaded.CodexCredentials.Configured() || loaded.Provider != "openai-codex" || s.runtime.configuration.Provider != "openai-codex" || s.runtime.loop == nil {
 					t.Fatalf("login did not publish saved preferences: %v", err)
 				}
 			case "cancel":
-				if !errors.Is(err, context.Canceled) || loaded.CodexCredentials.Configured() || loaded.Provider == "openai-codex" || s.configuration.Provider != "deepseek" || s.loop != nil {
+				if !errors.Is(err, context.Canceled) || loaded.CodexCredentials.Configured() || loaded.Provider == "openai-codex" || s.runtime.configuration.Provider != "deepseek" || s.runtime.loop != nil {
 					t.Fatalf("canceled login changed credential or runtime: %v", err)
 				}
 			case "preference failure":
-				if err == nil || !strings.Contains(err.Error(), "account credential saved") || !loaded.CodexCredentials.Configured() || loaded.Provider == "openai-codex" || s.configuration.Provider != "deepseek" || s.loop != nil {
+				if err == nil || !strings.Contains(err.Error(), "account credential saved") || !loaded.CodexCredentials.Configured() || loaded.Provider == "openai-codex" || s.runtime.configuration.Provider != "deepseek" || s.runtime.loop != nil {
 					t.Fatalf("credential-only commit was lost or incorrectly published: %v", err)
 				}
 			}

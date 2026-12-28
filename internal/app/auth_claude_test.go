@@ -105,7 +105,7 @@ func TestClaudeSubscriptionLoginMenuSkipsAPIKeyAndReloadsSavedCredential(t *test
 		}
 		return &recordingModel{response: "ready"}, nil
 	}
-	options := loginProviderOptions(runner.providers, runner.configuration)
+	options := loginProviderOptions(runner.providers, runner.runtime.configuration)
 	found := false
 	for _, option := range options {
 		if option.Arguments == "anthropic-subscription" {
@@ -131,7 +131,7 @@ func TestClaudeSubscriptionLoginMenuSkipsAPIKeyAndReloadsSavedCredential(t *test
 	if _, err := runner.RunSlashCommand(t.Context(), request); err != nil {
 		t.Fatal(err)
 	}
-	if runner.model.Provider != claudesubscription.ProviderID || runner.loop == nil {
+	if runner.runtime.model.Provider != claudesubscription.ProviderID || runner.runtime.loop == nil {
 		t.Fatal("did not switch current Session to ClaudeSubscription")
 	}
 }

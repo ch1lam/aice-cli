@@ -43,7 +43,7 @@ func TestWebCredentialCommitBoundary(t *testing.T) {
 			revision, _ := s.settingsStatus()
 			writeErr := errors.New("synthetic auth write failure")
 			credentialWrites := 0
-			settingsBefore := savedPreferences(t, s.configuration.Paths)
+			settingsBefore := savedPreferences(t, s.runtime.configuration.Paths)
 			s.application.dependencies.saveWebCredential = func(ctx context.Context, paths config.Paths, id, secret string) error {
 				credentialWrites++
 				if tc.writeFails {
@@ -52,7 +52,7 @@ func TestWebCredentialCommitBoundary(t *testing.T) {
 				return config.SaveWebCredentialFile(ctx, paths, id, secret)
 			}
 			if tc.preferenceFails {
-				blockSettingsWrites(t, s.configuration.Paths)
+				blockSettingsWrites(t, s.runtime.configuration.Paths)
 			}
 			answers := []string{"exa", "key", "new-synthetic-key"}
 			if tc.action == "credential" {
@@ -76,12 +76,12 @@ func TestWebCredentialCommitBoundary(t *testing.T) {
 					wantSecret = ""
 				}
 			}
-			loaded, loadErr := config.LoadFiles(s.configuration.Paths, config.LoadOptions{})
+			loaded, loadErr := config.LoadFiles(s.runtime.configuration.Paths, config.LoadOptions{})
 			if loadErr != nil {
 				t.Fatal(loadErr)
 			}
 			// Resolving a reference observes the private credential cache even after removal.
-			for source, c := range map[string]config.Config{"disk": loaded, "memory": s.configuration} {
+			for source, c := range map[string]config.Config{"disk": loaded, "memory": s.runtime.configuration} {
 				probe, probeErr := c.WithWebPatch(config.WebPatch{Services: map[string]*config.WebServiceSettings{
 					"exa-main": {Provider: "exa", Credential: config.WebCredentialRef{AuthRef: "web_services.exa-main"}},
 				}})
@@ -95,7 +95,7 @@ func TestWebCredentialCommitBoundary(t *testing.T) {
 			if credentialWrites != 1 {
 				t.Errorf("credential writes = %d, want 1", credentialWrites)
 			}
-			if failed := tc.preferenceFails || tc.writeFails && tc.action != "remove"; failed && !reflect.DeepEqual(savedPreferences(t, s.configuration.Paths), settingsBefore) {
+			if failed := tc.preferenceFails || tc.writeFails && tc.action != "remove"; failed && !reflect.DeepEqual(savedPreferences(t, s.runtime.configuration.Paths), settingsBefore) {
 				t.Error("failed action changed saved preferences")
 			}
 			if strings.Contains(output+warnings, "synthetic-key") {
@@ -123,10 +123,10 @@ func TestWebCredentialCommitBoundary(t *testing.T) {
 				}
 			}
 			if tc.preferenceFails || tc.writeFails && tc.action != "remove" {
-				if !reflect.DeepEqual(s.configuration.Web, before.configuration.Web) || s.loop != before.loop || s.systemPrompt != before.systemPrompt || !reflect.DeepEqual(toolNames(s.tools), toolNames(before.tools)) {
+				if !reflect.DeepEqual(s.runtime.configuration.Web, before.configuration.Web) || s.runtime.loop != before.loop || s.runtime.systemPrompt != before.systemPrompt || !reflect.DeepEqual(toolNames(s.runtime.tools), toolNames(before.tools)) {
 					t.Error("failed preference action published runtime resources")
 				}
-			} else if s.loop == before.loop || !reflect.DeepEqual(loaded.Web, s.configuration.Web) {
+			} else if s.runtime.loop == before.loop || !reflect.DeepEqual(loaded.Web, s.runtime.configuration.Web) {
 				t.Error("saved preference was not published")
 			}
 			wantRevision, wantResources := revision, revision

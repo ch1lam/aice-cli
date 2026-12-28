@@ -43,9 +43,8 @@ func TestInteractiveSessionPersistsToolResultAfterDisplayFailure(t *testing.T) {
 		}
 	})
 	runner := &interactiveSession{
-		loop:         mustAppLoop(t, model, []agent.Tool{tool}),
+		runtime:      runtimeSnapshot{loop: mustAppLoop(t, model, []agent.Tool{tool}), model: deepseek.DefaultModel()},
 		conversation: conversationState{store: store},
-		model:        deepseek.DefaultModel(),
 	}
 	displayFailure := errors.New("display disconnected")
 	err := runInteractive(t.Context(), runner, "make the change", func(_ context.Context, event interaction.Event) error {
@@ -102,9 +101,8 @@ func TestInteractiveSessionDoesNotDuplicateHistoryAfterFinalDisplayFailure(t *te
 		}
 	})
 	runner := &interactiveSession{
-		loop:         mustAppLoop(t, model, nil),
+		runtime:      runtimeSnapshot{loop: mustAppLoop(t, model, nil), model: deepseek.DefaultModel()},
 		conversation: conversationState{store: store},
-		model:        deepseek.DefaultModel(),
 	}
 	displayFailure := errors.New("final display failed")
 	err := runInteractive(t.Context(), runner, "question", func(_ context.Context, event interaction.Event) error {
@@ -143,9 +141,8 @@ func TestInteractiveSessionPersistenceFailureStopsFollowUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	runner := &interactiveSession{
-		loop:         mustAppLoop(t, model, nil),
+		runtime:      runtimeSnapshot{loop: mustAppLoop(t, model, nil), model: deepseek.DefaultModel()},
 		conversation: conversationState{store: store},
-		model:        deepseek.DefaultModel(),
 	}
 	active, err := runner.NewRun(context.Background(), interaction.RunInput{Prompt: "question"}, nil)
 	if err != nil {
@@ -191,7 +188,7 @@ func TestInteractiveSessionKeepsUncertainDiskPrefixAfterToolResultSaveFails(t *t
 		return llm.ToolResult{Content: []llm.ContentPart{llm.NewTextContent("changed").Part()}}, nil
 	})
 	model := &toolLoopModel{firstCall: &call}
-	runner := &interactiveSession{loop: mustAppLoop(t, model, []agent.Tool{tool}), conversation: conversationState{store: store}, model: deepseek.DefaultModel()}
+	runner := &interactiveSession{runtime: runtimeSnapshot{loop: mustAppLoop(t, model, []agent.Tool{tool}), model: deepseek.DefaultModel()}, conversation: conversationState{store: store}}
 	err := runInteractive(t.Context(), runner, "change it", nil)
 	if !errors.Is(err, session.ErrClosed) {
 		t.Fatalf("run error = %v", err)

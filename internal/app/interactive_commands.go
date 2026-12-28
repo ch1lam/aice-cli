@@ -670,9 +670,10 @@ func (s *interactiveSession) RuntimeState() interaction.RuntimeState {
 			sessionID = info.Header.ID
 		}
 	}
+	settings := s.settingsSnapshot()
 	s.stateMu.Lock()
 	defer s.stateMu.Unlock()
-	thinking, err := displayThinking(s.options.Thinking)
+	thinking, err := displayThinking(settings.options.Thinking)
 	if err != nil {
 		// RuntimeState cannot fail the TUI refresh; fall back to the empty
 		// default rather than inventing a third enum.
@@ -680,13 +681,13 @@ func (s *interactiveSession) RuntimeState() interaction.RuntimeState {
 	}
 	state := interaction.RuntimeState{
 		SessionID:        sessionID,
-		Model:            interaction.DisplayModel{ID: s.model.ID, Provider: string(s.model.Provider)},
+		Model:            interaction.DisplayModel{ID: settings.model.ID, Provider: string(settings.model.Provider)},
 		Thinking:         thinking,
-		APIKeyConfigured: providerConfigured(s.providers, s.configuration),
+		APIKeyConfigured: providerConfigured(s.providers, settings.configuration),
 		PermissionMode:   s.permissionMode(),
 		Usage:            usage,
 		Throughput:       s.throughput,
-		Context:          s.contextSnapshotFor(s.model, s.systemPrompt),
+		Context:          s.contextSnapshotFor(settings),
 		BackgroundTasks:  s.tasks.Running(),
 		SessionChanged:   s.sessionChanged,
 		Transcript:       s.transcript,

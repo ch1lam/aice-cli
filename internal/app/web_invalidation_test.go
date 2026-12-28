@@ -38,7 +38,7 @@ func TestWebActionEffectsKeepOrInvalidateHeldRuns(t *testing.T) {
 				t.Fatal(err)
 			}
 			var err error
-			s.model, s.options, err = resolveModelSettings(s.providers, s.configuration)
+			s.runtime.model, s.runtime.options, err = resolveModelSettings(s.providers, s.runtime.configuration)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -50,14 +50,14 @@ func TestWebActionEffectsKeepOrInvalidateHeldRuns(t *testing.T) {
 				if err := s.conversation.store.Close(); err != nil {
 					t.Error(err)
 				}
-				s.web.closeBackend()
+				s.runtime.web.closeBackend()
 			})
 			_, side, err := s.CreateSideThread("held side")
 			if err != nil {
 				t.Fatal(err)
 			}
 			before := s.settingsSnapshot()
-			oldTool := s.web.searchTool
+			oldTool := s.runtime.web.searchTool
 			failure := errors.New("synthetic failure")
 			request := interaction.CommandRequest{Name: "web", Arguments: "credential"}
 			_, request.Auth = newScriptedUI("exa-main", "key", "new-synthetic-key")
@@ -70,7 +70,7 @@ func TestWebActionEffectsKeepOrInvalidateHeldRuns(t *testing.T) {
 			case "credential then prepare failure":
 				s.application.dependencies.newModel = func(config.Config) (llm.Streamer, error) { return nil, failure }
 			case "credential then save failure":
-				blockSettingsWrites(t, s.configuration.Paths)
+				blockSettingsWrites(t, s.runtime.configuration.Paths)
 			case "preference committed":
 				request.Arguments, request.Auth = "fetch", nil
 				wantResources = 2
@@ -94,11 +94,11 @@ func TestWebActionEffectsKeepOrInvalidateHeldRuns(t *testing.T) {
 			}
 			published := wantResources == 2
 			if published {
-				if backendsCreated[0].closes != 1 || backendsCreated[1].closes != 0 || s.web.searchTool == oldTool {
+				if backendsCreated[0].closes != 1 || backendsCreated[1].closes != 0 || s.runtime.web.searchTool == oldTool {
 					t.Error("publication did not retire old backend and retain replacement")
 				}
 			} else {
-				if backendsCreated[0].closes != 0 || s.web.searchTool != oldTool || s.loop != before.loop || s.systemPrompt != before.systemPrompt {
+				if backendsCreated[0].closes != 0 || s.runtime.web.searchTool != oldTool || s.runtime.loop != before.loop || s.runtime.systemPrompt != before.systemPrompt {
 					t.Error("no publication replaced live resources")
 				}
 				if len(backendsCreated) == 2 && (backendsCreated[1].closes != 1 || backendsCreated[1].secret != "new-synthetic-key") {
@@ -106,7 +106,7 @@ func TestWebActionEffectsKeepOrInvalidateHeldRuns(t *testing.T) {
 				}
 			}
 			// The retained tool still dispatches to the backend constructed with the old key.
-			if _, err := s.web.searchTool.Execute(t.Context(), llm.ToolCall{ID: "probe", Name: "web_search", Arguments: json.RawMessage(`{"query":"fixture"}`)}); err != nil {
+			if _, err := s.runtime.web.searchTool.Execute(t.Context(), llm.ToolCall{ID: "probe", Name: "web_search", Arguments: json.RawMessage(`{"query":"fixture"}`)}); err != nil {
 				t.Fatal(err)
 			}
 			active := backendsCreated[0]
@@ -156,7 +156,7 @@ func TestWebActionAdmission(t *testing.T) {
 	if result, err := s.RunSettingsAction(t.Context(), 0, status); err != nil || result.Revision != 0 || result.Committed || result.Applied {
 		t.Fatalf("idle status = %+v %v", result, err)
 	}
-	release := holdSettingsLock(t, s.configuration.Paths)
+	release := holdSettingsLock(t, s.runtime.configuration.Paths)
 	done := make(chan error, 1)
 	go func() {
 		_, err := s.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "web", Arguments: "fetch"})
@@ -185,7 +185,7 @@ func TestWebActionAdmission(t *testing.T) {
 	if _, err := s.RunSettingsAction(t.Context(), 0, interaction.CommandRequest{Name: "web", Arguments: "fetch"}); !errors.Is(err, interaction.ErrSettingsStale) {
 		t.Fatalf("old draft after commit = %v", err)
 	}
-	if loaded, err := config.LoadFiles(s.configuration.Paths, config.LoadOptions{}); err != nil || loaded.Web.FetchEnabled {
+	if loaded, err := config.LoadFiles(s.runtime.configuration.Paths, config.LoadOptions{}); err != nil || loaded.Web.FetchEnabled {
 		t.Fatalf("fetch toggle not saved: %v", err)
 	}
 	if s.lifecycle.revision != 1 || s.lifecycle.resourceRevision != 1 || s.lifecycle.changing {

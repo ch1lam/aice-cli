@@ -53,9 +53,8 @@ func (s *interactiveSession) runDesktopSettings(ctx context.Context, request int
 	if action != "setup" && action != "disable" {
 		return result, errors.New("app: choose Computer Use setup or disable")
 	}
-	s.stateMu.RLock()
-	current, owner := s.configuration, s.mcp
-	s.stateMu.RUnlock()
+	settings := s.settingsSnapshot()
+	current, owner := settings.configuration, settings.mcp
 	if action == "disable" {
 		if _, exists := current.MCP.Servers[desktopServiceKey]; !exists {
 			result.Output = "Computer Use is not configured"

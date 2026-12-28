@@ -129,8 +129,7 @@ func TestInteractiveSettingsShowsTrust(t *testing.T) {
 
 	paths := trustTestPaths(t)
 	runner := &interactiveSession{
-		configuration: trustTestConfig(paths),
-		model:         deepseekModel(t, deepseek.ModelV4Flash),
+		runtime:       runtimeSnapshot{configuration: trustTestConfig(paths), model: deepseekModel(t, deepseek.ModelV4Flash)},
 		trustDecision: trust.DecisionTrusted,
 		trustSource:   trust.SourceStore,
 		workspacePath: t.TempDir(),
@@ -224,8 +223,10 @@ func TestTrustMenuSelectionsPersistWithoutChangingLoadedContext(t *testing.T) {
 		t.Run(option.Label, func(t *testing.T) {
 			store := trust.NewStore(filepath.Join(t.TempDir(), "trust.json"))
 			runner := &interactiveSession{
-				trustStore: store, workspacePath: workspace,
-				trustDecision: trust.DecisionUntrusted, systemPrompt: "loaded prompt",
+				runtime:       runtimeSnapshot{systemPrompt: "loaded prompt"},
+				trustStore:    store,
+				workspacePath: workspace,
+				trustDecision: trust.DecisionUntrusted,
 			}
 			output, err := runner.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "trust", Arguments: option.Arguments})
 			if err != nil {
@@ -243,7 +244,7 @@ func TestTrustMenuSelectionsPersistWithoutChangingLoadedContext(t *testing.T) {
 			if !strings.Contains(output, "saved") || !strings.Contains(output, "Restart AICE") {
 				t.Fatalf("misleading save result: %q", output)
 			}
-			if runner.trustDecision != trust.DecisionUntrusted || runner.systemPrompt != "loaded prompt" {
+			if runner.trustDecision != trust.DecisionUntrusted || runner.runtime.systemPrompt != "loaded prompt" {
 				t.Fatal("/trust changed already-loaded context")
 			}
 		})

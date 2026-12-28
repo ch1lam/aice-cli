@@ -66,10 +66,10 @@ func TestAccountLoginSavesCredentialBeforePreference(t *testing.T) {
 					t.Fatalf("credential not saved: %v", loadErr)
 				}
 				if outcome == "publish" {
-					if loaded.Provider != provider || s.configuration.Provider != provider || s.loop == nil {
+					if loaded.Provider != provider || s.runtime.configuration.Provider != provider || s.runtime.loop == nil {
 						t.Error("preference not saved/published")
 					}
-				} else if loaded.Provider == provider || s.configuration.Provider != "deepseek" || s.loop != nil {
+				} else if loaded.Provider == provider || s.runtime.configuration.Provider != "deepseek" || s.runtime.loop != nil {
 					t.Error("failed preference unexpectedly published")
 				}
 				if updates != 1 || s.lifecycle.revision != wantRevision || s.lifecycle.resourceRevision != wantRevision || s.lifecycle.changing {

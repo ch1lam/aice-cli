@@ -80,9 +80,8 @@ func (s *interactiveSession) bindQuestionTool() {
 	if s == nil {
 		return
 	}
-	// tools and baseTools contain the same host-tool instances. Bind each
-	// instance once; web rebinding reuses the bound baseTools.
-	for _, current := range s.tools {
+	// Every tool set the Session composes shares these host-tool instances.
+	for _, current := range s.baseTools {
 		if setter, ok := current.(questionAskerSetter); ok {
 			setter.SetAsker(s)
 		}

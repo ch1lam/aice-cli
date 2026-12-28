@@ -66,9 +66,8 @@ func TestMutationSessionPreservesOutcomeOnCancellation(t *testing.T) {
 					}
 				})
 				runner := &interactiveSession{
-					loop:         mustAppLoop(t, model, []agent.Tool{wrapped}),
+					runtime:      runtimeSnapshot{loop: mustAppLoop(t, model, []agent.Tool{wrapped}), model: deepseek.DefaultModel()},
 					conversation: conversationState{store: store},
-					model:        deepseek.DefaultModel(),
 				}
 				if err := runInteractive(ctx, runner, "change target", nil); !errors.Is(err, context.Canceled) {
 					t.Fatalf("run error = %v", err)

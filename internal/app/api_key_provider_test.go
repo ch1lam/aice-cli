@@ -55,8 +55,9 @@ func TestAPIKeyProviderModelSelectionAndMenus(t *testing.T) {
 				t.Fatalf("service = %v, want %v", got, want)
 			}
 			runner := &interactiveSession{
+				runtime:     runtimeSnapshot{model: model, options: options, configuration: configuration},
 				application: &application{},
-				model:       model, options: options, configuration: configuration, providers: providers,
+				providers:   providers,
 			}
 			login := runner.loginProviderMenu()
 			found := false
@@ -77,8 +78,8 @@ func TestAPIKeyProviderModelSelectionAndMenus(t *testing.T) {
 			if _, err := runner.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "model", Arguments: test.selectModel}); err != nil {
 				t.Fatal(err)
 			}
-			if runner.model.ID != test.selectModel {
-				t.Fatalf("selected model = %q, want %q", runner.model.ID, test.selectModel)
+			if runner.runtime.model.ID != test.selectModel {
+				t.Fatalf("selected model = %q, want %q", runner.runtime.model.ID, test.selectModel)
 			}
 			if got := len(runner.thinkingMenu().Options); got != test.thinkingChoices {
 				t.Fatalf("thinking choices = %d, want %d", got, test.thinkingChoices)

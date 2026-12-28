@@ -110,7 +110,7 @@ func TestFileDeliveryFreezesBeforeMailboxAndDoesNotReparseFileText(t *testing.T)
 	}
 	store := createAppTestSession(t, filepath.Join(dir, "session.jsonl"), dir)
 	t.Cleanup(func() { _ = store.Close() })
-	runner := &interactiveSession{loop: loop, model: openai.DefaultModel(), workspace: workspace, guardAdapter: gate, conversation: conversationState{store: store}}
+	runner := &interactiveSession{runtime: runtimeSnapshot{loop: loop, model: openai.DefaultModel()}, workspace: workspace, guardAdapter: gate, conversation: conversationState{store: store}}
 	active, err := runner.NewRun(t.Context(), interaction.RunInput{Prompt: "initial"}, nil)
 	if err != nil {
 		t.Fatal(err)
