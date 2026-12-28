@@ -111,17 +111,13 @@ func (s *interactiveSession) login(
 			)
 		}
 	}
-	// Prepare and validate the whole preference change before writing it.
-	if provider == string(custom.ProviderID) {
-		if customEndpoint != "" {
-			configuration.BaseURLs[string(custom.ProviderID)] = customEndpoint
+	// Prepare and validate the whole preference change before writing it. The
+	// endpoint reaches this login's configuration only through WithSettings.
+	if provider == string(custom.ProviderID) && customModel != "" {
+		if strings.ContainsAny(customModel, " \t\r\n") {
+			return result, fmt.Errorf("app: model must not contain whitespace")
 		}
-		if customModel != "" {
-			if strings.ContainsAny(customModel, " \t\r\n") {
-				return result, fmt.Errorf("app: model must not contain whitespace")
-			}
-			configuration.Model = customModel
-		}
+		configuration.Model = customModel
 	}
 	if !request.UseSavedCredential {
 		findProvider(s.providers, provider).ApplyAPIKey(&configuration, apiKey)

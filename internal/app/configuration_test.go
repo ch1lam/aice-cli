@@ -176,6 +176,57 @@ func TestCustomLoginPersistsOnePreferenceBatchAndReportsFailure(t *testing.T) {
 	}
 }
 
+// TestCustomLoginPublishesItsEndpointOnlyOnCommit pins that a custom login
+// prepares its endpoint on its own configuration: a failed login leaves the
+// published configuration's endpoint unchanged, and a published configuration
+// without base URLs still takes the endpoint of a successful login.
+func TestCustomLoginPublishesItsEndpointOnlyOnCommit(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name          string
+		fail, nilURLs bool
+	}{{"failed login", true, false}, {"no base URLs", false, true}} {
+		t.Run(test.name, func(t *testing.T) {
+			paths := authTestPaths(t)
+			writeConfigFixture(t, paths.GlobalSettings, `{"provider":"custom","model":"old","custom_base_url":"https://old.example"}`)
+			initial, err := config.LoadFiles(paths, config.LoadOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if test.nilURLs {
+				initial.BaseURLs = nil
+			}
+			model, options, err := resolveModelSettings(defaultProviders(), initial)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if test.fail {
+				blockSettingsWrites(t, paths)
+			}
+			runner := &interactiveSession{
+				runtime:     runtimeSnapshot{configuration: initial, model: model, options: options},
+				providers:   defaultProviders(),
+				application: fakeModelApplication(),
+			}
+			runner.application.dependencies.saveAPIKey = func(_, key string) (string, error) {
+				return paths.GlobalAuth, config.SaveAPIKeyFile(paths, "custom", key)
+			}
+			_, err = runner.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "login", Arguments: "custom", CustomEndpoint: "https://new.example", Secret: "test-private-key"})
+			published := runner.settingsSnapshot().configuration.BaseURLs["custom"]
+			if test.fail {
+				if err == nil {
+					t.Fatal("login with blocked settings writes succeeded")
+				}
+				if published != "https://old.example" || initial.BaseURLs["custom"] != "https://old.example" {
+					t.Fatalf("failed login published endpoint %q (startup configuration %q)", published, initial.BaseURLs["custom"])
+				}
+			} else if err != nil || published != "https://new.example" {
+				t.Fatalf("login published endpoint %q: %v", published, err)
+			}
+		})
+	}
+}
+
 func TestInteractiveSelectionOverridesEnvironmentOnlyForThisInstance(t *testing.T) {
 	for _, env := range config.EnvironmentVariables() {
 		t.Setenv(env, "")
