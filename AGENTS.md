@@ -3,7 +3,8 @@
 AICE is a small coding harness: one Go module and binary, an explicit Agent
 Loop, replaceable provider/tool/UI boundaries and append-only Session history.
 `go test ./...` and `go vet ./...` must pass; `internal/repocheck` enforces
-package boundaries, approved dependencies, formatting and documentation links.
+package boundaries, approved dependencies, formatting, documentation links,
+credential-free default tests and README translation parity.
 Read a failing check's message rather than weakening the check.
 A file with a `// Documented in docs/…#section` comment changes with that
 section; `AICE_DOC_BASE=main go test ./internal/repocheck` checks it.
@@ -23,8 +24,6 @@ Rules no check can catch:
 - Replace rather than wrap: delete superseded paths and their tests. Extend
   Loop control, message/Session types or permission scope only for a stated
   need.
-- Default tests use fakes and read no credentials; real-provider tests need an
-  integration build tag and an explicit opt-in.
 - Other sessions may share this worktree: stage explicit files only, never
   `git add -A`, stash, reset or force-push, and commit only when asked
   (gitmoji + type + Chinese subject, one intent per commit).

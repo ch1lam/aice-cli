@@ -1,6 +1,7 @@
 // Package repocheck holds repository-wide checks for rules that would
 // otherwise live only in prose: package boundaries, approved dependencies,
-// formatting and documentation links. A failure names the rule it enforces.
+// formatting, documentation links, credential-free default tests and README
+// translation parity. A failure names the rule it enforces.
 package repocheck
 
 import (

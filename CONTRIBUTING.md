@@ -41,7 +41,8 @@ test suite.
 Read [AGENTS.md](AGENTS.md) for the rules no check enforces and
 [Design](docs/design.md) for direction and known discrepancies. `go test ./...`
 and `go vet ./...` are the required checks; repository checks enforce package
-boundaries, dependencies, formatting and documentation links. No particular AI
+boundaries, dependencies, formatting, documentation links, credential-free
+default tests and README translation parity. No particular AI
 tool or local skill library is required.
 
 Keep each PR focused on one problem. Preserve behavior during refactoring,
