@@ -52,11 +52,8 @@ func TestInteractiveAccountLogin(t *testing.T) {
 			}
 			runner := newLoginTestSession(paths)
 			dependencies := &runner.application.dependencies
-			dependencies.saveSettings = func(ctx context.Context, paths config.Paths, changes map[config.Setting]string) error {
-				if test.method == "save failure" {
-					return errors.New("synthetic preference write failure")
-				}
-				return config.SaveSettingsFile(ctx, paths, changes)
+			if test.method == "save failure" {
+				blockSettingsWrites(t, paths)
 			}
 			dependencies.openBrowser = func(context.Context, string) error { opened++; return errors.New("no browser") }
 			dependencies.codexInteractiveLogin = func(ctx context.Context, device bool, auth codex.LoginInteraction) (config.CodexCredentials, error) {

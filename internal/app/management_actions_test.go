@@ -36,9 +36,7 @@ func TestWebManagementActions(t *testing.T) {
 			case "credential saved preference failed":
 				request.Arguments = "add"
 				_, request.Auth = newScriptedUI("exa", "key", "synthetic-web-key")
-				s.application.dependencies.saveWebSettings = func(context.Context, config.Paths, config.WebPatch) (config.WebSettings, error) {
-					return config.WebSettings{}, errors.New("synthetic preference failure")
-				}
+				blockSettingsWrites(t, s.configuration.Paths)
 			}
 			wantRevision, wantResources := uint64(0), uint64(0)
 			if scenario == "toggle" {

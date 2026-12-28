@@ -99,7 +99,6 @@ func TestClaudeSubscriptionLoginMenuSkipsAPIKeyAndReloadsSavedCredential(t *test
 	t.Parallel()
 	paths := authTestPaths(t)
 	runner := newLoginTestSession(paths)
-	runner.application.dependencies.saveSettings = recordSettings(func(config.Setting, string) error { return nil })
 	runner.application.dependencies.newModel = func(c config.Config) (llm.Streamer, error) {
 		if !c.ClaudeSubscriptionCredentials.Configured() {
 			t.Error("did not load newly saved OAuth credential")

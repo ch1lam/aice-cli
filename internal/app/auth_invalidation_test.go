@@ -73,7 +73,7 @@ func TestLoginEffectsKeepOrInvalidateHeldRuns(t *testing.T) {
 				t.Fatal(err)
 			}
 			failure := errors.New("synthetic save failure")
-			keySaves, preferenceSaves := 0, 0
+			keySaves := 0
 			s.application.dependencies.saveAPIKey = func(_ string, key string) (string, error) {
 				keySaves++
 				if scenario.credentialFailure {
@@ -84,12 +84,8 @@ func TestLoginEffectsKeepOrInvalidateHeldRuns(t *testing.T) {
 				}
 				return paths.GlobalAuth, nil
 			}
-			s.application.dependencies.saveSettings = func(ctx context.Context, p config.Paths, changes map[config.Setting]string) error {
-				preferenceSaves++
-				if scenario.preferenceFailure {
-					return failure
-				}
-				return config.SaveSettingsFile(ctx, p, changes)
+			if scenario.preferenceFailure {
+				blockSettingsWrites(t, paths)
 			}
 			s.application.dependencies.codexInteractiveLogin = func(context.Context, bool, codex.LoginInteraction) (config.CodexCredentials, error) {
 				if scenario.cancel {
@@ -122,9 +118,13 @@ func TestLoginEffectsKeepOrInvalidateHeldRuns(t *testing.T) {
 				if !errors.Is(err, context.Canceled) {
 					t.Errorf("cancel result: %v", err)
 				}
-			} else if scenario.credentialFailure || scenario.preferenceFailure {
+			} else if scenario.credentialFailure {
 				if !errors.Is(err, failure) {
-					t.Errorf("save failure result: %v", err)
+					t.Errorf("credential failure result: %v", err)
+				}
+			} else if scenario.preferenceFailure {
+				if err == nil {
+					t.Error("preference failure reported success")
 				}
 			} else if err != nil {
 				t.Errorf("login result: %v", err)
@@ -170,12 +170,8 @@ func TestLoginEffectsKeepOrInvalidateHeldRuns(t *testing.T) {
 					t.Error("Claude disk value incorrect")
 				}
 			}
-			wantSaves := 1
-			if scenario.credentialFailure || scenario.cancel {
-				wantSaves = 0
-			}
-			if preferenceSaves != wantSaves {
-				t.Errorf("preference saves=%d want %d", preferenceSaves, wantSaves)
+			if published := !scenario.credentialFailure && !scenario.preferenceFailure && !scenario.cancel; (loaded.Provider == scenario.provider) != published {
+				t.Errorf("saved provider = %q, want published=%v", loaded.Provider, published)
 			}
 			mainErr, sideErr := main.Run(t.Context()), runSide(t, side, "held side")
 			invalidated := scenario.wantResources != 0

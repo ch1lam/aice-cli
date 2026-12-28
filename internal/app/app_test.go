@@ -632,20 +632,11 @@ func TestApplicationInteractiveLoginEnablesCurrentSession(t *testing.T) {
 	workspace := t.TempDir()
 	model := &recordingModel{response: "ready"}
 	var savedAPIKey string
-	var savedSettings []config.Setting
+	paths := authTestPaths(t)
 	command, err := newTestCommand(t, dependencies{
 		loadConfig: func(config.LoadOptions) (config.Config, error) {
-			return config.Config{
-				Paths: config.Paths{
-					GlobalSettings: "/global/settings.json",
-					GlobalAuth:     "/global/auth.json",
-				},
-			}, nil
+			return config.Config{Paths: paths}, nil
 		},
-		saveSettings: recordSettings(func(setting config.Setting, _ string) error {
-			savedSettings = append(savedSettings, setting)
-			return nil
-		}),
 		saveAPIKey: func(_ string, apiKey string) (string, error) {
 			savedAPIKey = apiKey
 			return "/global/auth.json", nil
@@ -702,8 +693,8 @@ func TestApplicationInteractiveLoginEnablesCurrentSession(t *testing.T) {
 	if savedAPIKey != "secret-value" {
 		t.Errorf("saved API key = %q, want configured value", savedAPIKey)
 	}
-	if got, want := savedSettings, []config.Setting{
-		config.SettingProvider,
+	if got, want := savedPreferences(t, paths), map[string]any{
+		string(config.SettingProvider): string(deepseek.ProviderID),
 	}; !reflect.DeepEqual(got, want) {
 		t.Errorf(
 			"persisted settings = %v, want provider (default model already resolved)",

@@ -56,14 +56,14 @@ func newSideHarness(
 			harness.factoryCalls.Add(1)
 			return newModel()
 		},
-		saveSettings: recordSettings(func(config.Setting, string) error { return nil }),
-		providers:    defaultProviders(),
+		providers: defaultProviders(),
 	}}
 	configuration := config.Config{
 		Provider: string(deepseek.ProviderID),
 		Model:    deepseek.DefaultModel().ID,
 		Thinking: llm.ThinkingLevelMedium,
 		APIKeys:  map[string]string{"deepseek": "test-key"},
+		Paths:    authTestPaths(t),
 	}
 	model := deepseek.DefaultModel()
 	model.ThinkingLevelMap = model.ThinkingLevelMap.Clone()

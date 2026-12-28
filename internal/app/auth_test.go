@@ -30,9 +30,8 @@ func newLoginTestSession(paths config.Paths) *interactiveSession {
 	return &interactiveSession{
 		configuration: config.Config{Provider: "deepseek", Paths: paths}, model: deepseek.DefaultModel(), providers: defaultProviders(),
 		application: &application{dependencies: dependencies{
-			providers:    defaultProviders(),
-			newModel:     func(config.Config) (llm.Streamer, error) { return &recordingModel{response: "ready"}, nil },
-			saveSettings: config.SaveSettingsFile,
+			providers: defaultProviders(),
+			newModel:  func(config.Config) (llm.Streamer, error) { return &recordingModel{response: "ready"}, nil },
 		}},
 	}
 }
@@ -127,7 +126,6 @@ func TestCodexLoginMenuSkipsAPIKeyAndReloadsSavedCredential(t *testing.T) {
 	t.Parallel()
 	paths := authTestPaths(t)
 	runner := newLoginTestSession(paths)
-	runner.application.dependencies.saveSettings = recordSettings(func(config.Setting, string) error { return nil })
 	runner.application.dependencies.newModel = func(c config.Config) (llm.Streamer, error) {
 		if !c.CodexCredentials.Configured() {
 			t.Error("did not load newly saved OAuth credential")

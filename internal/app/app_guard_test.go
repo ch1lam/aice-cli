@@ -39,9 +39,8 @@ func TestApplicationInteractiveFirstLoginKeepsWorkspaceGuard(t *testing.T) {
 	model := &toolLoopModel{firstCall: &call}
 	command, err := newTestCommand(t, dependencies{
 		loadConfig: func(config.LoadOptions) (config.Config, error) {
-			return config.Config{}, nil
+			return config.Config{Paths: authTestPaths(t)}, nil
 		},
-		saveSettings: recordSettings(func(config.Setting, string) error { return nil }),
 		saveAPIKey: func(string, string) (string, error) {
 			return "/global/auth.json", nil
 		},

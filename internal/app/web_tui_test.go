@@ -25,10 +25,9 @@ func TestWebFetchToggleTUI(t *testing.T) {
 	paths := authTestPaths(t)
 	writeConfigFixture(t, paths.GlobalSettings, `{"provider":"custom","model":"old-model"}`)
 	command, err := newTestCommand(t, dependencies{
-		loadConfig:   func(options config.LoadOptions) (config.Config, error) { return config.LoadFiles(paths, options) },
-		newModel:     func(config.Config) (llm.Streamer, error) { return &recordingModel{}, nil },
-		userHomeDir:  func() (string, error) { return home, nil },
-		saveSettings: config.SaveSettingsFile,
+		loadConfig:  func(options config.LoadOptions) (config.Config, error) { return config.LoadFiles(paths, options) },
+		newModel:    func(config.Config) (llm.Streamer, error) { return &recordingModel{}, nil },
+		userHomeDir: func() (string, error) { return home, nil },
 	})
 	if err != nil {
 		t.Fatal(err)

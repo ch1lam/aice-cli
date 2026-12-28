@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -139,7 +138,9 @@ func TestCustomLoginPersistsOnePreferenceBatchAndReportsFailure(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			calls := 0
+			if fail {
+				blockSettingsWrites(t, paths)
+			}
 			runner := &interactiveSession{configuration: initial, model: model, options: options, providers: defaultProviders(), application: &application{dependencies: dependencies{
 				providers: defaultProviders(),
 				newModel: func(c config.Config) (llm.Streamer, error) {
@@ -151,21 +152,8 @@ func TestCustomLoginPersistsOnePreferenceBatchAndReportsFailure(t *testing.T) {
 				saveAPIKey: func(_, key string) (string, error) {
 					return paths.GlobalAuth, config.SaveAPIKeyFile(paths, "custom", key)
 				},
-				saveSettings: func(ctx context.Context, p config.Paths, changes map[config.Setting]string) error {
-					calls++
-					if len(changes) != 3 || changes[config.SettingModel] != "Org/Model.v1" || changes[config.SettingCustomBaseURL] != "https://new.example" {
-						t.Errorf("incomplete batch: %#v", changes)
-					}
-					if fail {
-						return errors.New("disk unavailable")
-					}
-					return config.SaveSettingsFile(ctx, p, changes)
-				},
 			}}}
 			message, err := runner.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "login", Arguments: "custom", CustomEndpoint: "https://new.example", CustomModel: "Org/Model.v1", Secret: "test-private-key"})
-			if calls != 1 {
-				t.Fatalf("save calls = %d: %v", calls, err)
-			}
 			disk, loadErr := config.LoadFiles(paths, config.LoadOptions{})
 			if loadErr != nil {
 				t.Fatal(loadErr)
@@ -174,7 +162,7 @@ func TestCustomLoginPersistsOnePreferenceBatchAndReportsFailure(t *testing.T) {
 				if err == nil || !strings.Contains(err.Error(), "credential saved") || disk.Model != "old" || runner.configuration.Model != "old" || disk.BaseURLs["custom"] != "https://old.example" {
 					t.Fatalf("partial change or misleading failure: %v", err)
 				}
-			} else if err != nil || disk.Model != "Org/Model.v1" || runner.configuration.Model != "Org/Model.v1" {
+			} else if err != nil || disk.Provider != "custom" || disk.Model != "Org/Model.v1" || runner.configuration.Model != "Org/Model.v1" || disk.BaseURLs["custom"] != "https://new.example" {
 				t.Fatalf("selection not saved: %v", err)
 			}
 			if strings.Contains(message, "test-private-key") {
@@ -199,7 +187,7 @@ func TestInteractiveSelectionOverridesEnvironmentOnlyForThisInstance(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	runner := &interactiveSession{configuration: initial, model: model, options: options, providers: defaultProviders(), application: &application{dependencies: dependencies{saveSettings: config.SaveSettingsFile}}}
+	runner := &interactiveSession{configuration: initial, model: model, options: options, providers: defaultProviders(), application: &application{}}
 	message, err := runner.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "model", Arguments: "selected-model"})
 	if err != nil || runner.configuration.Model != "selected-model" || initial.Model != "environment-model" || !strings.Contains(message, "next startup") {
 		t.Fatalf("runtime selection: %s / %v", message, err)
@@ -248,7 +236,7 @@ func TestCustomLoginFormKeepsDefaultsAndTreatsKeyLiterally(t *testing.T) {
 		{name: "reuse key", reuse: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			initial := config.Config{Provider: "custom", Model: "old-model", BaseURLs: map[string]string{"custom": "https://old.example"}, APIKeys: map[string]string{"custom": "saved-key"}}
+			initial := config.Config{Provider: "custom", Model: "old-model", BaseURLs: map[string]string{"custom": "https://old.example"}, APIKeys: map[string]string{"custom": "saved-key"}, Paths: authTestPaths(t)}
 			model, options, err := resolveModelSettings(defaultProviders(), initial)
 			if err != nil {
 				t.Fatal(err)
@@ -264,7 +252,6 @@ func TestCustomLoginFormKeepsDefaultsAndTreatsKeyLiterally(t *testing.T) {
 					}
 					return "/fake/auth.json", nil
 				},
-				saveSettings: func(context.Context, config.Paths, map[config.Setting]string) error { return nil },
 			}}}
 			_, err = runner.RunSlashCommand(t.Context(), interaction.CommandRequest{
 				Name: "login", Arguments: "custom", Secret: tc.key, CustomModel: tc.model, UseSavedCredential: tc.reuse,

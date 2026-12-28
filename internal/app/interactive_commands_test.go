@@ -16,6 +16,7 @@ import (
 	"github.com/ch1lam/aice-cli/internal/guard"
 	"github.com/ch1lam/aice-cli/internal/interaction"
 	"github.com/ch1lam/aice-cli/internal/llm"
+	"github.com/ch1lam/aice-cli/internal/lockedfile"
 	"github.com/ch1lam/aice-cli/internal/provider/deepseek"
 	"github.com/ch1lam/aice-cli/internal/provider/opencode"
 	"github.com/ch1lam/aice-cli/internal/session"
@@ -23,31 +24,83 @@ import (
 	"github.com/ch1lam/aice-cli/internal/tool"
 )
 
-// recordSettings keeps field-level assertions behind the batch persistence seam.
-func recordSettings(save func(config.Setting, string) error) func(context.Context, config.Paths, map[config.Setting]string) error {
-	return func(_ context.Context, _ config.Paths, changes map[config.Setting]string) error {
-		for _, key := range []config.Setting{config.SettingProvider, config.SettingModel, config.SettingThinking, config.SettingCustomBaseURL} {
-			if value, ok := changes[key]; ok {
-				if err := save(key, value); err != nil {
-					return err
-				}
-			}
+// savedPreferences returns the global settings file as decoded JSON; a file
+// that was never written reads as empty.
+func savedPreferences(t *testing.T, paths config.Paths) map[string]any {
+	t.Helper()
+	data, err := os.ReadFile(paths.GlobalSettings)
+	if errors.Is(err, os.ErrNotExist) {
+		return map[string]any{}
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var values map[string]any
+	if err := json.Unmarshal(data, &values); err != nil {
+		t.Fatal(err)
+	}
+	return values
+}
+
+// blockSettingsWrites makes every later save of the global settings file fail
+// for real: its lock path becomes a directory while the file stays readable.
+// The returned function lifts the block.
+func blockSettingsWrites(t *testing.T, paths config.Paths) (unblock func()) {
+	t.Helper()
+	lock := paths.GlobalSettings + ".lock"
+	if err := os.Remove(lock); err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(lock, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		if err := os.Remove(lock); err != nil {
+			t.Fatal(err)
 		}
-		return nil
+	}
+}
+
+// holdSettingsLock takes the global settings lock as another AICE process
+// would, so saves wait until the returned function releases it.
+func holdSettingsLock(t *testing.T, paths config.Paths) (release func()) {
+	t.Helper()
+	unlock, err := lockedfile.Lock(t.Context(), paths.GlobalSettings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		if err := unlock(); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+// waitForSettingsChange returns once a settings change holds its reservation.
+// The change must still be running: its save waits on a held settings lock.
+func waitForSettingsChange(t *testing.T, s *interactiveSession, done <-chan error) {
+	t.Helper()
+	for {
+		select {
+		case err := <-done:
+			t.Fatalf("settings change finished while the settings lock was held: %v", err)
+		default:
+		}
+		if _, reason := s.settingsStatus(); reason == interaction.ErrSettingsBusy.Error() {
+			return
+		}
+		time.Sleep(time.Millisecond)
 	}
 }
 
 // newAPIKeyLoginSession returns a session for /login API-key tests: the key
-// save succeeds, persisted setting names are appended to saved, and rebuilt
-// models answer "ready". Tests override the dependency they exercise.
-func newAPIKeyLoginSession(model llm.Model, configuration config.Config, saved *[]config.Setting) *interactiveSession {
+// save succeeds, preferences are written under a temporary settings file, and
+// rebuilt models answer "ready". Tests override the dependency they exercise.
+func newAPIKeyLoginSession(t *testing.T, model llm.Model, configuration config.Config) *interactiveSession {
+	configuration.Paths = authTestPaths(t)
 	return &interactiveSession{
 		application: &application{dependencies: dependencies{
 			saveAPIKey: func(string, string) (string, error) { return "/global/auth.json", nil },
-			saveSettings: recordSettings(func(setting config.Setting, _ string) error {
-				*saved = append(*saved, setting)
-				return nil
-			}),
 			newModel: func(config.Config) (agent.Model, error) {
 				return &recordingModel{response: "ready"}, nil
 			},
@@ -548,14 +601,13 @@ func TestInteractiveSessionSlashCommandCompactsAndReloadsHistory(
 			}
 			return summaryModel, nil
 		},
-		saveSettings:               recordSettings(func(config.Setting, string) error { return nil }),
 		compactionKeepRecentTokens: 1,
 		providers:                  defaultProviders(),
 	}}
 	runner := &interactiveSession{
 		application:   application,
 		conversation:  conversationState{store: store, history: history},
-		configuration: config.Config{Provider: string(deepseek.ProviderID), Model: deepseek.ModelV4Flash, APIKeys: map[string]string{"deepseek": "session-key"}, Thinking: llm.ThinkingLevelHigh},
+		configuration: config.Config{Provider: string(deepseek.ProviderID), Model: deepseek.ModelV4Flash, APIKeys: map[string]string{"deepseek": "session-key"}, Thinking: llm.ThinkingLevelHigh, Paths: authTestPaths(t)},
 		model:         deepseek.DefaultModel(),
 		options:       llm.StreamOptions{Thinking: llm.ThinkingLevelHigh},
 		providers:     defaultProviders(),
@@ -802,25 +854,9 @@ func TestInteractiveSessionSlashCommandSkills(t *testing.T) {
 func TestInteractiveSessionSlashCommandsPersistRuntimeSettings(t *testing.T) {
 	t.Parallel()
 
-	type savedSetting struct {
-		setting config.Setting
-		value   string
-	}
-	var saved []savedSetting
 	runner := &interactiveSession{
-		application: &application{dependencies: dependencies{
-			saveSettings: recordSettings(func(
-				setting config.Setting,
-				value string,
-			) error {
-				saved = append(saved, savedSetting{
-					setting: setting,
-					value:   value,
-				})
-				return nil
-			}),
-		}},
-		model: deepseek.DefaultModel(),
+		application: &application{},
+		model:       deepseek.DefaultModel(),
 		options: llm.StreamOptions{
 			Thinking: llm.ThinkingLevelMedium,
 		},
@@ -828,10 +864,7 @@ func TestInteractiveSessionSlashCommandsPersistRuntimeSettings(t *testing.T) {
 			Provider: string(deepseek.ProviderID),
 			Model:    deepseek.ModelV4Flash,
 			APIKeys:  map[string]string{"deepseek": "secret"},
-			Paths: config.Paths{
-				GlobalSettings: "/global/settings.json",
-				GlobalAuth:     "/global/auth.json",
-			},
+			Paths:    authTestPaths(t),
 		},
 		providers: defaultProviders(),
 	}
@@ -867,17 +900,11 @@ func TestInteractiveSessionSlashCommandsPersistRuntimeSettings(t *testing.T) {
 		t.Errorf("runtime thinking = %q, want off", state.Thinking)
 	}
 
-	wantSaved := []savedSetting{
-		{
-			setting: config.SettingModel,
-			value:   deepseek.ModelV4Pro,
-		},
-		{
-			setting: config.SettingThinking,
-			value:   "off",
-		},
+	wantSaved := map[string]any{
+		string(config.SettingModel):    deepseek.ModelV4Pro,
+		string(config.SettingThinking): "off",
 	}
-	if !reflect.DeepEqual(saved, wantSaved) {
+	if saved := savedPreferences(t, runner.configuration.Paths); !reflect.DeepEqual(saved, wantSaved) {
 		t.Errorf("saved settings = %#v, want %#v", saved, wantSaved)
 	}
 }
@@ -887,11 +914,10 @@ func TestInteractiveSessionLoginCanRetryAfterPersistenceFailure(t *testing.T) {
 
 	saveAttempts := 0
 	wantErr := errors.New("credential write interrupted")
-	var savedSettings []config.Setting
-	runner := newAPIKeyLoginSession(deepseek.DefaultModel(), config.Config{
+	runner := newAPIKeyLoginSession(t, deepseek.DefaultModel(), config.Config{
 		Provider: string(deepseek.ProviderID),
 		Model:    deepseek.ModelV4Flash,
-	}, &savedSettings)
+	})
 	runner.application.dependencies.saveAPIKey = func(string, string) (string, error) {
 		saveAttempts++
 		if saveAttempts == 1 {
@@ -914,8 +940,8 @@ func TestInteractiveSessionLoginCanRetryAfterPersistenceFailure(t *testing.T) {
 	if runner.loop != nil || runner.RuntimeState().APIKeyConfigured {
 		t.Fatal("failed /login changed runtime authentication state")
 	}
-	if len(savedSettings) != 0 {
-		t.Fatalf("failed /login persisted settings: %v", savedSettings)
+	if saved := savedPreferences(t, runner.configuration.Paths); len(saved) != 0 {
+		t.Fatalf("failed /login persisted settings: %v", saved)
 	}
 
 	output, err := runner.RunSlashCommand(t.Context(), request)
@@ -925,8 +951,8 @@ func TestInteractiveSessionLoginCanRetryAfterPersistenceFailure(t *testing.T) {
 	if runner.loop == nil || !runner.RuntimeState().APIKeyConfigured {
 		t.Fatal("second /login did not enable current Session")
 	}
-	if got, want := savedSettings, []config.Setting{
-		config.SettingProvider,
+	if got, want := savedPreferences(t, runner.configuration.Paths), map[string]any{
+		string(config.SettingProvider): string(deepseek.ProviderID),
 	}; !reflect.DeepEqual(got, want) {
 		t.Errorf("persisted settings = %v, want %v", got, want)
 	}
@@ -939,13 +965,12 @@ func TestInteractiveSessionOpencodeMenusAndModelSelection(t *testing.T) {
 	t.Parallel()
 
 	runner := &interactiveSession{
-		application: &application{dependencies: dependencies{
-			saveSettings: recordSettings(func(config.Setting, string) error { return nil }),
-		}},
-		model: opencode.DefaultModel(),
+		application: &application{},
+		model:       opencode.DefaultModel(),
 		configuration: config.Config{
 			Provider: string(opencode.ProviderID),
 			Model:    opencode.DefaultModel().ID,
+			Paths:    authTestPaths(t),
 		},
 		providers: defaultProviders(),
 	}
@@ -978,22 +1003,13 @@ func TestInteractiveSessionOpencodeMenusAndModelSelection(t *testing.T) {
 func TestInteractiveSessionThinkingKeepsRequestedLevelAndClampsPerModel(t *testing.T) {
 	t.Parallel()
 
-	type savedSetting struct {
-		setting config.Setting
-		value   string
-	}
-	var saved []savedSetting
 	runner := &interactiveSession{
-		application: &application{dependencies: dependencies{
-			saveSettings: recordSettings(func(setting config.Setting, value string) error {
-				saved = append(saved, savedSetting{setting: setting, value: value})
-				return nil
-			}),
-		}},
-		model: opencode.DefaultModel(),
+		application: &application{},
+		model:       opencode.DefaultModel(),
 		configuration: config.Config{
 			Provider: string(opencode.ProviderID),
 			Model:    opencode.DefaultModel().ID,
+			Paths:    authTestPaths(t),
 		},
 		providers: defaultProviders(),
 	}
@@ -1013,16 +1029,14 @@ func TestInteractiveSessionThinkingKeepsRequestedLevelAndClampsPerModel(t *testi
 			runner.options.Thinking,
 		)
 	}
-	if got, want := saved, []savedSetting{{
-		setting: config.SettingThinking,
-		value:   "xhigh",
-	}}; !reflect.DeepEqual(got, want) {
+	if got, want := savedPreferences(t, runner.configuration.Paths), map[string]any{
+		string(config.SettingThinking): "xhigh",
+	}; !reflect.DeepEqual(got, want) {
 		t.Errorf("saved settings = %#v, want %#v", got, want)
 	}
 
 	// Switching to gpt-5.6-luna must restore the requested xhigh without
 	// rewriting the stored setting.
-	saved = nil
 	if _, err := runner.RunSlashCommand(t.Context(), interaction.CommandRequest{
 		Name:      "model",
 		Arguments: "gpt-5.6-luna",
@@ -1035,11 +1049,11 @@ func TestInteractiveSessionThinkingKeepsRequestedLevelAndClampsPerModel(t *testi
 			runner.options.Thinking,
 		)
 	}
-	if got, want := saved, []savedSetting{{
-		setting: config.SettingModel,
-		value:   "gpt-5.6-luna",
-	}}; !reflect.DeepEqual(got, want) {
-		t.Errorf("saved settings after switch = %#v, want only the model", got)
+	if got, want := savedPreferences(t, runner.configuration.Paths), map[string]any{
+		string(config.SettingThinking): "xhigh",
+		string(config.SettingModel):    "gpt-5.6-luna",
+	}; !reflect.DeepEqual(got, want) {
+		t.Errorf("saved settings after switch = %#v, want %#v", got, want)
 	}
 
 	// A model that always thinks at high or max still clamps the request.
@@ -1061,11 +1075,10 @@ func TestInteractiveSessionLoginOpencode(t *testing.T) {
 	t.Parallel()
 
 	var savedProvider, savedKey string
-	var savedSettings []config.Setting
-	runner := newAPIKeyLoginSession(opencode.DefaultModel(), config.Config{
+	runner := newAPIKeyLoginSession(t, opencode.DefaultModel(), config.Config{
 		Provider: string(opencode.ProviderID),
 		Model:    opencode.DefaultModel().ID,
-	}, &savedSettings)
+	})
 	runner.application.dependencies.saveAPIKey = func(provider, apiKey string) (string, error) {
 		savedProvider = provider
 		savedKey = apiKey
@@ -1102,8 +1115,8 @@ func TestInteractiveSessionLoginOpencode(t *testing.T) {
 	if !runner.RuntimeState().APIKeyConfigured {
 		t.Error("RuntimeState().APIKeyConfigured = false, want true")
 	}
-	if got, want := savedSettings, []config.Setting{
-		config.SettingProvider,
+	if got, want := savedPreferences(t, runner.configuration.Paths), map[string]any{
+		string(config.SettingProvider): string(opencode.ProviderID),
 	}; !reflect.DeepEqual(got, want) {
 		t.Errorf(
 			"persisted settings = %v, want provider only (stored model stays valid)",
@@ -1118,14 +1131,13 @@ func TestInteractiveSessionLoginOpencode(t *testing.T) {
 func TestInteractiveSessionLoginUsesSavedCredentialWithoutSaving(t *testing.T) {
 	t.Parallel()
 
-	var savedSettings []config.Setting
 	var modelConfiguration config.Config
 	saveAttempts := 0
-	runner := newAPIKeyLoginSession(opencode.DefaultModel(), config.Config{
+	runner := newAPIKeyLoginSession(t, opencode.DefaultModel(), config.Config{
 		Provider: string(deepseek.ProviderID),
 		Model:    "gpt-5.6-terra",
 		APIKeys:  map[string]string{"deepseek": "deepseek-key", "opencode-go": "opencode-key"},
-	}, &savedSettings)
+	})
 	runner.application.dependencies.saveAPIKey = func(string, string) (string, error) {
 		saveAttempts++
 		return "/global/auth.json", nil
@@ -1161,9 +1173,9 @@ func TestInteractiveSessionLoginUsesSavedCredentialWithoutSaving(t *testing.T) {
 	if runner.model.Provider != opencode.ProviderID {
 		t.Errorf("runner.model.Provider = %q, want opencode-go", runner.model.Provider)
 	}
-	if got, want := savedSettings, []config.Setting{
-		config.SettingProvider,
-		config.SettingModel,
+	if got, want := savedPreferences(t, runner.configuration.Paths), map[string]any{
+		string(config.SettingProvider): string(opencode.ProviderID),
+		string(config.SettingModel):    opencode.DefaultModel().ID,
 	}; !reflect.DeepEqual(got, want) {
 		t.Errorf("persisted settings = %v, want %v", got, want)
 	}
@@ -1175,20 +1187,13 @@ func TestInteractiveSessionLoginUsesSavedCredentialWithoutSaving(t *testing.T) {
 func TestInteractiveSessionLoginPersistsProviderAndFallsBackModel(t *testing.T) {
 	t.Parallel()
 
-	var savedSettings []config.Setting
-	var savedValues []string
 	// The stored model is OpenAI-only, so logging into OpenCode Go must
 	// persist both the provider and its default model; otherwise a restart
 	// would fail with an unsupported-model error.
-	runner := newAPIKeyLoginSession(opencode.DefaultModel(), config.Config{
+	runner := newAPIKeyLoginSession(t, opencode.DefaultModel(), config.Config{
 		Provider: string(opencode.ProviderID),
 		Model:    "gpt-5.6-terra",
 		APIKeys:  map[string]string{"openai": "openai-key"},
-	}, &savedSettings)
-	runner.application.dependencies.saveSettings = recordSettings(func(setting config.Setting, value string) error {
-		savedSettings = append(savedSettings, setting)
-		savedValues = append(savedValues, value)
-		return nil
 	})
 
 	output, err := runner.RunSlashCommand(t.Context(), interaction.CommandRequest{
@@ -1218,21 +1223,11 @@ func TestInteractiveSessionLoginPersistsProviderAndFallsBackModel(t *testing.T) 
 			runner.model.Provider,
 		)
 	}
-	if got, want := savedSettings, []config.Setting{
-		config.SettingProvider,
-		config.SettingModel,
+	if got, want := savedPreferences(t, runner.configuration.Paths), map[string]any{
+		string(config.SettingProvider): string(opencode.ProviderID),
+		string(config.SettingModel):    opencode.DefaultModel().ID,
 	}; !reflect.DeepEqual(got, want) {
-		t.Errorf("persisted settings = %v, want provider then model", got)
-	}
-	if len(savedValues) != 2 ||
-		savedValues[0] != string(opencode.ProviderID) ||
-		savedValues[1] != opencode.DefaultModel().ID {
-		t.Errorf(
-			"persisted values = %v, want [%s %s]",
-			savedValues,
-			opencode.ProviderID,
-			opencode.DefaultModel().ID,
-		)
+		t.Errorf("persisted settings = %v, want %v", got, want)
 	}
 	_ = output
 }
@@ -1316,7 +1311,6 @@ func TestInteractiveSessionLoopRebuildPreservesGuardContext(t *testing.T) {
 				}
 				adapter := &guardAdapter{inner: gate}
 				application := &application{dependencies: dependencies{
-					saveSettings: recordSettings(func(config.Setting, string) error { return nil }),
 					newModel: func(config.Config) (agent.Model, error) {
 						return model, nil
 					},
@@ -1329,6 +1323,7 @@ func TestInteractiveSessionLoopRebuildPreservesGuardContext(t *testing.T) {
 						Provider: string(deepseek.ProviderID),
 						Model:    deepseek.ModelV4Flash,
 						APIKeys:  map[string]string{"deepseek": "deepseek-key", "opencode-go": "opencode-key"},
+						Paths:    authTestPaths(t),
 					},
 					tools:         []agent.Tool{readTool},
 					providers:     defaultProviders(),

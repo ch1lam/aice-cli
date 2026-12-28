@@ -1,9 +1,6 @@
 package app
 
 import (
-	"context"
-	"errors"
-	"maps"
 	"reflect"
 	"strings"
 	"testing"
@@ -60,6 +57,10 @@ func TestModelSettingsEntryPoints(t *testing.T) {
 					configuration := config.Config{
 						Provider: "opencode-go", Model: "gpt-5.6-luna", Thinking: llm.ThinkingLevelXHigh,
 						APIKeys: map[string]string{"deepseek": "synthetic-key", "opencode-go": "synthetic-key"},
+						Paths:   authTestPaths(t),
+					}
+					if persistence == "save failure" {
+						blockSettingsWrites(t, configuration.Paths)
 					}
 					model, options, err := resolveModelSettings(defaultProviders(), configuration)
 					if err != nil {
@@ -67,9 +68,7 @@ func TestModelSettingsEntryPoints(t *testing.T) {
 					}
 					originalLoop := new(agent.Loop)
 					s := &interactiveSession{providers: defaultProviders(), configuration: configuration, model: model, options: options, loop: originalLoop}
-					saves, rebuilds := 0, 0
-					var saved map[config.Setting]string
-					failure := errors.New("synthetic settings failure")
+					rebuilds := 0
 					s.application = &application{dependencies: dependencies{
 						providers: defaultProviders(),
 						newModel: func(c config.Config) (llm.Streamer, error) {
@@ -78,20 +77,6 @@ func TestModelSettingsEntryPoints(t *testing.T) {
 								t.Errorf("rebuild configuration = %s/%s, want selected provider with credential", c.Provider, c.Model)
 							}
 							return &recordingModel{}, nil
-						},
-						saveSettings: func(_ context.Context, _ config.Paths, changes map[config.Setting]string) error {
-							saves++
-							saved = maps.Clone(changes)
-							if !reflect.DeepEqual(s.configuration, configuration) || s.loop != originalLoop || !reflect.DeepEqual(s.model, model) || !reflect.DeepEqual(s.options, options) {
-								t.Error("selection published before persistence")
-							}
-							if _, err := s.beginPreparation(); !errors.Is(err, interaction.ErrSettingsBusy) {
-								t.Errorf("preparation during save = %v", err)
-							}
-							if persistence == "save failure" {
-								return failure
-							}
-							return nil
 						},
 					}}
 					var output string
@@ -106,22 +91,29 @@ func TestModelSettingsEntryPoints(t *testing.T) {
 						t.Fatalf("operation reservation leaked: %s", reason)
 					}
 					if selection.wantError != "" || persistence == "save failure" {
-						if err == nil || (selection.wantError != "" && !strings.Contains(err.Error(), selection.wantError)) || (selection.wantError == "" && !errors.Is(err, failure)) {
+						if err == nil || (selection.wantError != "" && !strings.Contains(err.Error(), selection.wantError)) {
 							t.Fatalf("error = %v", err)
 						}
 						if revision != 0 || result.Committed || result.Applied || !reflect.DeepEqual(s.configuration, configuration) || s.loop != originalLoop || !reflect.DeepEqual(s.model, model) || !reflect.DeepEqual(s.options, options) {
 							t.Fatal("failed selection published state")
 						}
-						if selection.wantError != "" && (saves != 0 || rebuilds != 0) {
-							t.Fatal("invalid input prepared or saved")
+						if len(savedPreferences(t, configuration.Paths)) != 0 {
+							t.Fatal("failed selection saved preferences")
+						}
+						if selection.wantError != "" && rebuilds != 0 {
+							t.Fatal("invalid input prepared")
 						}
 						if entry == "settings" && result.FieldErrors[selection.field] != err.Error() {
 							t.Fatal("panel lost field error")
 						}
 						return
 					}
-					if err != nil || revision != 1 || saves != 1 || !maps.Equal(saved, selection.changes) {
-						t.Fatalf("save error=%v revision=%d saves=%d changes=%v", err, revision, saves, saved)
+					wantSaved := map[string]any{}
+					for setting, value := range selection.changes {
+						wantSaved[string(setting)] = value
+					}
+					if saved := savedPreferences(t, configuration.Paths); err != nil || revision != 1 || !reflect.DeepEqual(saved, wantSaved) {
+						t.Fatalf("save error=%v revision=%d saved=%v", err, revision, saved)
 					}
 					if s.configuration.Provider != selection.provider || s.model.ID != selection.model || s.configuration.Model != selection.model || s.configuration.Thinking != selection.requested || s.options.Thinking != selection.effective {
 						t.Fatalf("selection = %s/%s requested=%s effective=%s", s.configuration.Provider, s.model.ID, s.configuration.Thinking, s.options.Thinking)

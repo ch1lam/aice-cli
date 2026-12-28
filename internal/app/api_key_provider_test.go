@@ -39,7 +39,7 @@ func TestAPIKeyProviderModelSelectionAndMenus(t *testing.T) {
 		t.Run(test.provider, func(t *testing.T) {
 			t.Parallel()
 			providers := defaultProviders()
-			configuration := config.Config{Provider: test.provider, APIKeys: map[string]string{test.provider: "test-key"}}
+			configuration := config.Config{Provider: test.provider, APIKeys: map[string]string{test.provider: "test-key"}, Paths: authTestPaths(t)}
 			model, options, err := resolveModelSettings(providers, configuration)
 			if err != nil {
 				t.Fatal(err)
@@ -55,7 +55,7 @@ func TestAPIKeyProviderModelSelectionAndMenus(t *testing.T) {
 				t.Fatalf("service = %v, want %v", got, want)
 			}
 			runner := &interactiveSession{
-				application: &application{dependencies: dependencies{saveSettings: recordSettings(func(config.Setting, string) error { return nil })}},
+				application: &application{},
 				model:       model, options: options, configuration: configuration, providers: providers,
 			}
 			login := runner.loginProviderMenu()

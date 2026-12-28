@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -22,10 +21,10 @@ func TestInteractiveUnavailableModelRequiresSelection(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			configuration := config.Config{Provider: "deepseek", Model: "removed-model", APIKeys: map[string]string{"deepseek": key}}
+			configuration := config.Config{Provider: "deepseek", Model: "removed-model", APIKeys: map[string]string{"deepseek": key}, Paths: authTestPaths(t)}
 			service := &recordingModel{response: "done"}
-			constructions, saves := 0, 0
-			failSave := true
+			constructions := 0
+			unblockSave := blockSettingsWrites(t, configuration.Paths)
 			command, err := newTestCommand(t, dependencies{
 				loadConfig: func(config.LoadOptions) (config.Config, error) { return configuration, nil },
 				newModel: func(c config.Config) (llm.Streamer, error) {
@@ -35,17 +34,6 @@ func TestInteractiveUnavailableModelRequiresSelection(t *testing.T) {
 					}
 					return service, nil
 				},
-				saveSettings: recordSettings(func(setting config.Setting, value string) error {
-					if failSave {
-						return errors.New("save failed")
-					}
-					if setting != config.SettingModel {
-						t.Fatalf("unexpected save: %s", setting)
-					}
-					configuration.Model = value
-					saves++
-					return nil
-				}),
 				runTUI: func(ctx context.Context, frontend interaction.Frontend, options tui.Options) error {
 					runner := frontend.Runner
 					if options.Model.ID != "removed-model" || !strings.Contains(options.StartupNotice, "/model") {
@@ -70,7 +58,7 @@ func TestInteractiveUnavailableModelRequiresSelection(t *testing.T) {
 						}
 					}
 					assertBlocked()
-					if constructions != 0 || saves != 0 {
+					if constructions != 0 || len(savedPreferences(t, configuration.Paths)) != 0 {
 						t.Fatal("startup constructed or saved a replacement")
 					}
 					for _, option := range s.modelMenu().Options {
@@ -82,11 +70,11 @@ func TestInteractiveUnavailableModelRequiresSelection(t *testing.T) {
 						t.Fatal("failed save accepted")
 					}
 					assertBlocked()
-					failSave = false
+					unblockSave()
 					if _, err := s.slashModel(ctx, interaction.CommandRequest{Name: "model", Arguments: "deepseek-flash"}); err != nil {
 						return err
 					}
-					if saves != 1 || s.RuntimeState().Model.ID != "deepseek-flash" {
+					if saved := savedPreferences(t, configuration.Paths); saved[string(config.SettingModel)] != "deepseek-flash" || len(saved) != 1 || s.RuntimeState().Model.ID != "deepseek-flash" {
 						t.Fatal("selection was not saved and published")
 					}
 					if key == "" {

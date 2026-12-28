@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -21,15 +20,10 @@ func TestAccountLoginSavesCredentialBeforePreference(t *testing.T) {
 			t.Run(provider+"/"+outcome, func(t *testing.T) {
 				paths := authTestPaths(t)
 				s := newLoginTestSession(paths)
-				failure := errors.New("synthetic preference failure")
-				updates, saves := 0, 0
-				s.application.dependencies.saveSettings = func(ctx context.Context, p config.Paths, changes map[config.Setting]string) error {
-					saves++
-					if outcome == "preference failure" {
-						return failure
-					}
-					return config.SaveSettingsFile(ctx, p, changes)
+				if outcome == "preference failure" {
+					blockSettingsWrites(t, paths)
 				}
+				updates := 0
 				expiry := time.Now().UTC().Add(time.Hour)
 				codexCredential := config.CodexCredentials{AccessToken: "private-token", RefreshToken: "private-refresh", AccountID: "fixture", ExpiresAt: expiry}
 				claudeCredential := config.ClaudeSubscriptionCredentials{AccessToken: "private-token", RefreshToken: "private-refresh", ExpiresAt: expiry}
@@ -59,9 +53,9 @@ func TestAccountLoginSavesCredentialBeforePreference(t *testing.T) {
 						t.Error("credential exposed as preference committed")
 					}
 				}
-				wantRevision, wantSaves := uint64(1), 1
+				wantRevision := uint64(1)
 				if outcome == "preference failure" {
-					if !errors.Is(err, failure) || !strings.Contains(err.Error(), "account credential saved") {
+					if err == nil || !strings.Contains(err.Error(), "account credential saved") {
 						t.Errorf("partial success lost: %v", err)
 					}
 				} else if err != nil {
@@ -78,8 +72,8 @@ func TestAccountLoginSavesCredentialBeforePreference(t *testing.T) {
 				} else if loaded.Provider == provider || s.configuration.Provider != "deepseek" || s.loop != nil {
 					t.Error("failed preference unexpectedly published")
 				}
-				if updates != 1 || saves != wantSaves || s.lifecycle.revision != wantRevision || s.lifecycle.resourceRevision != wantRevision || s.lifecycle.changing {
-					t.Errorf("writes/versions/reservation=%d/%d/%d/%d/%v", updates, saves, s.lifecycle.revision, s.lifecycle.resourceRevision, s.lifecycle.changing)
+				if updates != 1 || s.lifecycle.revision != wantRevision || s.lifecycle.resourceRevision != wantRevision || s.lifecycle.changing {
+					t.Errorf("writes/versions/reservation=%d/%d/%d/%v", updates, s.lifecycle.revision, s.lifecycle.resourceRevision, s.lifecycle.changing)
 				}
 				if strings.Contains(output, "private-token") || strings.Contains(output, "private-refresh") {
 					t.Error("credential leaked")

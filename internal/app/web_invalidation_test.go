@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -71,9 +70,7 @@ func TestWebActionEffectsKeepOrInvalidateHeldRuns(t *testing.T) {
 			case "credential then prepare failure":
 				s.application.dependencies.newModel = func(config.Config) (llm.Streamer, error) { return nil, failure }
 			case "credential then save failure":
-				s.application.dependencies.saveWebSettings = func(context.Context, config.Paths, config.WebPatch) (config.WebSettings, error) {
-					return config.WebSettings{}, failure
-				}
+				blockSettingsWrites(t, s.configuration.Paths)
 			case "preference committed":
 				request.Arguments, request.Auth = "fetch", nil
 				wantResources = 2
@@ -83,7 +80,7 @@ func TestWebActionEffectsKeepOrInvalidateHeldRuns(t *testing.T) {
 				t.Errorf("Settings result = %+v", result)
 			}
 			if strings.HasPrefix(scenario, "credential then") {
-				if !errors.Is(err, failure) || !strings.Contains(err.Error(), "credential saved to") {
+				if err == nil || !strings.Contains(err.Error(), "credential saved to") || scenario == "credential then prepare failure" && !errors.Is(err, failure) {
 					t.Errorf("credential-only result = %v", err)
 				}
 			} else if err != nil {
@@ -159,33 +156,39 @@ func TestWebActionAdmission(t *testing.T) {
 	if result, err := s.RunSettingsAction(t.Context(), 0, status); err != nil || result.Revision != 0 || result.Committed || result.Applied {
 		t.Fatalf("idle status = %+v %v", result, err)
 	}
-	writes := 0
-	s.application.dependencies.saveWebSettings = func(ctx context.Context, paths config.Paths, patch config.WebPatch) (config.WebSettings, error) {
-		writes++
-		if _, err := s.beginPreparation(); !errors.Is(err, interaction.ErrSettingsBusy) {
-			t.Errorf("preparation during action = %v", err)
-		}
-		for _, entry := range []string{"slash", "settings"} {
-			request := interaction.CommandRequest{Name: "web", Arguments: "fetch"}
-			var err error
-			if entry == "slash" {
-				_, err = s.RunSlashCommand(ctx, request)
-			} else {
-				_, err = s.RunSettingsAction(ctx, 0, request)
-			}
-			if !errors.Is(err, interaction.ErrSettingsBusy) {
-				t.Errorf("%s concurrent mutation = %v", entry, err)
-			}
-		}
-		return config.SaveWebPatch(ctx, paths, patch)
+	release := holdSettingsLock(t, s.configuration.Paths)
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "web", Arguments: "fetch"})
+		done <- err
+	}()
+	waitForSettingsChange(t, s, done)
+	if _, err := s.beginPreparation(); !errors.Is(err, interaction.ErrSettingsBusy) {
+		t.Errorf("preparation during action = %v", err)
 	}
-	if _, err := s.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "web", Arguments: "fetch"}); err != nil {
+	for _, entry := range []string{"slash", "settings"} {
+		request := interaction.CommandRequest{Name: "web", Arguments: "fetch"}
+		var err error
+		if entry == "slash" {
+			_, err = s.RunSlashCommand(t.Context(), request)
+		} else {
+			_, err = s.RunSettingsAction(t.Context(), 0, request)
+		}
+		if !errors.Is(err, interaction.ErrSettingsBusy) {
+			t.Errorf("%s concurrent mutation = %v", entry, err)
+		}
+	}
+	release()
+	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.RunSettingsAction(t.Context(), 0, interaction.CommandRequest{Name: "web", Arguments: "fetch"}); !errors.Is(err, interaction.ErrSettingsStale) {
 		t.Fatalf("old draft after commit = %v", err)
 	}
-	if writes != 1 || s.lifecycle.revision != 1 || s.lifecycle.resourceRevision != 1 || s.lifecycle.changing {
+	if loaded, err := config.LoadFiles(s.configuration.Paths, config.LoadOptions{}); err != nil || loaded.Web.FetchEnabled {
+		t.Fatalf("fetch toggle not saved: %v", err)
+	}
+	if s.lifecycle.revision != 1 || s.lifecycle.resourceRevision != 1 || s.lifecycle.changing {
 		t.Fatal("status or refused operation changed revisions/reservation")
 	}
 }

@@ -406,7 +406,7 @@ func (s *interactiveSession) saveWeb(ctx context.Context, patch config.WebPatch,
 	if err != nil {
 		return actionResult{}, err
 	}
-	if _, err := s.application.dependencies.saveWebSettings(ctx, current.Paths, patch); err != nil {
+	if _, err := config.SaveWebPatch(ctx, current.Paths, patch); err != nil {
 		prepared.state.closeBackend()
 		return actionResult{}, fmt.Errorf("app: save web settings; current Session unchanged: %w", err)
 	}

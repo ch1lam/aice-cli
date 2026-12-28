@@ -42,8 +42,8 @@ func TestWebCredentialCommitBoundary(t *testing.T) {
 			before := s.settingsSnapshot()
 			revision, _ := s.settingsStatus()
 			writeErr := errors.New("synthetic auth write failure")
-			preferenceErr := errors.New("synthetic preference failure")
-			credentialWrites, preferenceWrites := 0, 0
+			credentialWrites := 0
+			settingsBefore := savedPreferences(t, s.configuration.Paths)
 			s.application.dependencies.saveWebCredential = func(ctx context.Context, paths config.Paths, id, secret string) error {
 				credentialWrites++
 				if tc.writeFails {
@@ -51,12 +51,8 @@ func TestWebCredentialCommitBoundary(t *testing.T) {
 				}
 				return config.SaveWebCredentialFile(ctx, paths, id, secret)
 			}
-			s.application.dependencies.saveWebSettings = func(ctx context.Context, paths config.Paths, patch config.WebPatch) (config.WebSettings, error) {
-				preferenceWrites++
-				if tc.preferenceFails {
-					return config.WebSettings{}, preferenceErr
-				}
-				return config.SaveWebPatch(ctx, paths, patch)
+			if tc.preferenceFails {
+				blockSettingsWrites(t, s.configuration.Paths)
 			}
 			answers := []string{"exa", "key", "new-synthetic-key"}
 			if tc.action == "credential" {
@@ -96,19 +92,18 @@ func TestWebCredentialCommitBoundary(t *testing.T) {
 					t.Errorf("%s credential does not match the write commit outcome", source)
 				}
 			}
-			wantPreferenceWrites := 1
-			if tc.writeFails && tc.action != "remove" {
-				wantPreferenceWrites = 0
+			if credentialWrites != 1 {
+				t.Errorf("credential writes = %d, want 1", credentialWrites)
 			}
-			if credentialWrites != 1 || preferenceWrites != wantPreferenceWrites {
-				t.Errorf("writes: credential=%d preference=%d; want 1/%d", credentialWrites, preferenceWrites, wantPreferenceWrites)
+			if failed := tc.preferenceFails || tc.writeFails && tc.action != "remove"; failed && !reflect.DeepEqual(savedPreferences(t, s.configuration.Paths), settingsBefore) {
+				t.Error("failed action changed saved preferences")
 			}
 			if strings.Contains(output+warnings, "synthetic-key") {
 				t.Fatal("credential leaked in action output")
 			}
 			switch {
 			case tc.preferenceFails:
-				if !errors.Is(err, preferenceErr) || !strings.Contains(err.Error(), "credential saved to") {
+				if err == nil || !strings.Contains(err.Error(), "credential saved to") {
 					t.Errorf("credential-only outcome = %v", err)
 				}
 			case tc.writeFails && tc.action != "remove":

@@ -48,10 +48,9 @@ func webCommandSession(t *testing.T, backends *webBackends, settingsFile map[str
 		t.Fatal(err)
 	}
 	app := &application{dependencies: dependencies{
-		saveWebSettings: config.SaveWebPatch,
-		webBackends:     backends,
-		providers:       defaultProviders(),
-		newModel:        func(config.Config) (llm.Streamer, error) { return &toolLoopModel{}, nil },
+		webBackends: backends,
+		providers:   defaultProviders(),
+		newModel:    func(config.Config) (llm.Streamer, error) { return &toolLoopModel{}, nil },
 	}}
 	base := testBuiltInTools(t, workspace)
 	state := bindWeb(*backends, configuration.Web)

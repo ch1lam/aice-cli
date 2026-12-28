@@ -23,7 +23,6 @@ func TestLoginTUI(t *testing.T) {
 		saveAPIKey: func(_ string, key string) (string, error) {
 			return paths.GlobalAuth, config.SaveAPIKeyFile(paths, "custom", key)
 		},
-		saveSettings: config.SaveSettingsFile,
 	})
 	if err != nil {
 		t.Fatal(err)

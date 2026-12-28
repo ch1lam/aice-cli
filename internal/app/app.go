@@ -39,8 +39,7 @@ import (
 func NewCommand() (*cobra.Command, error) {
 	providers := defaultProviders()
 	return newCommand(dependencies{
-		loadConfig:   config.Load,
-		saveSettings: config.SaveSettingsFile,
+		loadConfig: config.Load,
 		saveAPIKey: func(providerID, apiKey string) (string, error) {
 			return defaultSaveAPIKey(providers, providerID, apiKey)
 		},
@@ -58,7 +57,6 @@ func NewCommand() (*cobra.Command, error) {
 
 type dependencies struct {
 	loadConfig                 func(config.LoadOptions) (config.Config, error)
-	saveSettings               func(context.Context, config.Paths, map[config.Setting]string) error
 	saveAPIKey                 func(provider, apiKey string) (string, error)
 	newModel                   func(config.Config) (llm.Streamer, error)
 	checkUpdate                func(context.Context) (update.StartupResult, error)
@@ -78,7 +76,6 @@ type dependencies struct {
 	// webBackends overrides the fixed search/fetch factory list; nil uses the
 	// production adapters. Tests inject fakes here so no network is touched.
 	webBackends       *webBackends
-	saveWebSettings   func(context.Context, config.Paths, config.WebPatch) (config.WebSettings, error)
 	saveWebCredential func(context.Context, config.Paths, string, string) error
 	newDesktop        func(config.Config) *desktopPreset
 	openMCP           mcpOpenFunc
@@ -127,9 +124,6 @@ func newCommand(dependencies dependencies) (*cobra.Command, error) {
 	}
 	if dependencies.ensureHelpers == nil {
 		dependencies.ensureHelpers = deps.Ensure
-	}
-	if dependencies.saveWebSettings == nil {
-		dependencies.saveWebSettings = config.SaveWebPatch
 	}
 	if dependencies.compactionKeepRecentTokens == 0 {
 		dependencies.compactionKeepRecentTokens = session.DefaultKeepRecentTokens

@@ -35,9 +35,8 @@ func TestSettingsUsageTUI(t *testing.T) {
 		loadConfig: func(options config.LoadOptions) (config.Config, error) {
 			return config.LoadFiles(workspacePaths(paths, options), options)
 		},
-		newModel:     func(config.Config) (llm.Streamer, error) { return model, nil },
-		userHomeDir:  func() (string, error) { return home, nil },
-		saveSettings: config.SaveSettingsFile,
+		newModel:    func(config.Config) (llm.Streamer, error) { return model, nil },
+		userHomeDir: func() (string, error) { return home, nil },
 		openMCP: func(context.Context, mcpclient.Config) (mcpOwnedConnection, error) {
 			return &mcpOwnedFixture{}, nil
 		},

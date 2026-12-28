@@ -748,11 +748,7 @@ func (s *interactiveSession) persistSettings(
 	if err != nil {
 		return config.Config{}, err
 	}
-	if s.application == nil ||
-		s.application.dependencies.saveSettings == nil {
-		return config.Config{}, fmt.Errorf("app: configuration persistence is unavailable")
-	}
-	if err := s.application.dependencies.saveSettings(ctx, current.Paths, changes); err != nil {
+	if err := config.SaveSettingsFile(ctx, current.Paths, changes); err != nil {
 		return config.Config{}, fmt.Errorf("app: save settings: %w", err)
 	}
 	return next, nil

@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"errors"
 	"github.com/ch1lam/aice-cli/internal/web"
 	"os"
@@ -85,18 +84,13 @@ func TestSettingsHeldMainAndSideRunnerRejectChangedRevision(t *testing.T) {
 func TestSettingsSaveBlocksPreparationAndRejectsConcurrentWriter(t *testing.T) {
 	t.Parallel()
 	h := newSideHarness(t, func() (agent.Model, error) { return &recordingModel{response: "answer"}, nil })
-	entered, release := make(chan struct{}), make(chan struct{})
-	h.application.dependencies.saveSettings = func(context.Context, config.Paths, map[config.Setting]string) error {
-		close(entered)
-		<-release
-		return nil
-	}
+	release := holdSettingsLock(t, h.session.configuration.Paths)
 	done := make(chan error, 1)
 	go func() {
 		_, err := h.session.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "thinking", Arguments: "low"})
 		done <- err
 	}()
-	<-entered
+	waitForSettingsChange(t, h.session, done)
 	if _, err := h.session.NewRun(t.Context(), interaction.RunInput{Prompt: "draft"}, nil); !errors.Is(err, interaction.ErrSettingsBusy) {
 		t.Errorf("NewRun=%v", err)
 	}
@@ -106,9 +100,12 @@ func TestSettingsSaveBlocksPreparationAndRejectsConcurrentWriter(t *testing.T) {
 	if _, err := h.session.RunSlashCommand(t.Context(), interaction.CommandRequest{Name: "thinking", Arguments: "high"}); !errors.Is(err, interaction.ErrSettingsBusy) {
 		t.Errorf("second edit=%v", err)
 	}
-	close(release)
+	release()
 	if err := <-done; err != nil {
 		t.Fatal(err)
+	}
+	if saved := savedPreferences(t, h.session.configuration.Paths); saved[string(config.SettingThinking)] != "low" {
+		t.Fatalf("saved settings = %v, want thinking low", saved)
 	}
 }
 
@@ -136,6 +133,9 @@ func TestSettingsNumericCandidateAndFailureDoNotPublish(t *testing.T) {
 	result, err = s.ApplySettings(t.Context(), request)
 	if err != nil || !result.Committed || !result.Applied || s.configuration.MaxTurns != 2 || result.Revision != 1 {
 		t.Fatalf("save=%+v err=%v", result, err)
+	}
+	if loaded, err := config.LoadFiles(s.configuration.Paths, config.LoadOptions{}); err != nil || loaded.MaxTurns != 2 {
+		t.Fatalf("saved max_turns = %d, %v", loaded.MaxTurns, err)
 	}
 	if _, err := s.ApplySettings(t.Context(), request); !errors.Is(err, interaction.ErrSettingsStale) {
 		t.Fatal("stale submit accepted", err)
