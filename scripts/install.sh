@@ -36,6 +36,13 @@ case "$(uname -m)" in
 	*) fail "unsupported architecture: $(uname -m)" ;;
 esac
 
+# A shell under Rosetta reports x86_64 on Apple silicon.
+if [ "$goos/$goarch" = "darwin/amd64" ]; then
+	[ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" = 1 ] ||
+		fail "Intel Macs are not supported; AICE for macOS requires Apple silicon"
+	goarch="arm64"
+fi
+
 bundle="aice_${goos}_${goarch}.tar.gz"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/aice-install.XXXXXX")"
 staging=""

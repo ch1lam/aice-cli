@@ -21,7 +21,7 @@ func TestEnsureIsNoopWhenRipgrepPresent(t *testing.T) {
 	seedBrowserInstall(t, binDir)
 	var setPath string
 	opts := DefaultOptions().WithBinDir(binDir)
-	opts.Goos, opts.Goarch = "darwin", "amd64" // deterministic on every host
+	opts.Goos, opts.Goarch = "darwin", "arm64" // deterministic on every host
 	opts.LookPath = func(name string) (string, error) {
 		if name == "rg" {
 			return "/usr/bin/rg", nil
@@ -49,11 +49,11 @@ func TestEnsureIsNoopWhenRipgrepPresent(t *testing.T) {
 
 func TestEnsureInstallsRipgrepWhenMissing(t *testing.T) {
 	fixture := tarGzFixture(t, map[string]string{
-		"ripgrep-15.2.0-x86_64-apple-darwin/rg": "fake rg binary",
+		"ripgrep-15.2.0-aarch64-apple-darwin/rg": "fake rg binary",
 	})
-	old := ripgrepSHA256["darwin/amd64"]
-	ripgrepSHA256["darwin/amd64"] = sha256HexBytes(fixture)
-	defer func() { ripgrepSHA256["darwin/amd64"] = old }()
+	old := ripgrepSHA256["darwin/arm64"]
+	ripgrepSHA256["darwin/arm64"] = sha256HexBytes(fixture)
+	defer func() { ripgrepSHA256["darwin/arm64"] = old }()
 
 	var hits int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -66,7 +66,7 @@ func TestEnsureInstallsRipgrepWhenMissing(t *testing.T) {
 	seedBrowserInstall(t, binDir)
 	var setPath string
 	opts := DefaultOptions().WithBinDir(binDir)
-	opts.Goos, opts.Goarch = "darwin", "amd64"
+	opts.Goos, opts.Goarch = "darwin", "arm64"
 	opts.BaseURL = server.URL
 	opts.LookPath = func(string) (string, error) { return "", errors.New("not found") }
 	opts.Getenv = func(key string) string {
@@ -96,7 +96,7 @@ func TestEnsureInstallsRipgrepWhenMissing(t *testing.T) {
 
 func TestEnsureRejectsChecksumMismatch(t *testing.T) {
 	fixture := tarGzFixture(t, map[string]string{
-		"ripgrep-15.2.0-x86_64-apple-darwin/rg": "tampered binary",
+		"ripgrep-15.2.0-aarch64-apple-darwin/rg": "tampered binary",
 	})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write(fixture)
@@ -104,7 +104,7 @@ func TestEnsureRejectsChecksumMismatch(t *testing.T) {
 	defer server.Close()
 
 	opts := DefaultOptions().WithBinDir(t.TempDir())
-	opts.Goos, opts.Goarch = "darwin", "amd64"
+	opts.Goos, opts.Goarch = "darwin", "arm64"
 	opts.BaseURL = server.URL
 	opts.LookPath = func(string) (string, error) { return "", errors.New("not found") }
 	opts.Getenv = func(string) string { return "" }
@@ -130,7 +130,7 @@ func TestEnsureSkipsInstallWhenDisabled(t *testing.T) {
 	defer server.Close()
 
 	opts := DefaultOptions().WithBinDir(t.TempDir())
-	opts.Goos, opts.Goarch = "darwin", "amd64"
+	opts.Goos, opts.Goarch = "darwin", "arm64"
 	opts.BaseURL = server.URL
 	opts.LookPath = func(string) (string, error) { return "", errors.New("not found") }
 	opts.NoInstall = true

@@ -6,7 +6,7 @@ Prebuilt releases are published for:
 
 | OS | Architectures | Archive |
 | --- | --- | --- |
-| macOS | `amd64`, `arm64` | `aice_darwin_<arch>.tar.gz` |
+| macOS (Apple silicon) | `arm64` | `aice_darwin_arm64.tar.gz` |
 | Linux | `amd64`, `arm64` | `aice_linux_<arch>.tar.gz` |
 | Windows | `amd64` | `aice_windows_amd64.zip` |
 

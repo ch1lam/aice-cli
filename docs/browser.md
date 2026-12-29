@@ -14,7 +14,7 @@ close) and server instructions reach the model like any other service's.
 
 ## Installation
 
-On macOS and Linux (amd64/arm64), startup provisions the private pinned
+On macOS (arm64) and Linux (amd64/arm64), startup provisions the private pinned
 `~/.aice/bin/agent-browser` 0.37.1 and `agent-browser.version`; see
 [runtime helpers](installation.md#runtime-helpers) and
 [provenance](../internal/deps/agentbrowser/VENDOR.md). `AICE_NO_DEP_INSTALL=1`

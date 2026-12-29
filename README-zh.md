@@ -22,7 +22,7 @@
 
 ## 安装
 
-AICE 使用 Go 编写，以单个二进制分发，支持 macOS、Linux 和 Windows，
+AICE 使用 Go 编写，以单个二进制分发，支持 macOS（Apple 芯片）、Linux 和 Windows，
 安装发行版无需 Go 工具链。
 
 macOS 或 Linux：

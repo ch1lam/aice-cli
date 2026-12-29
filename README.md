@@ -22,7 +22,7 @@
 
 ## Install
 
-AICE ships as a single Go binary for macOS, Linux and Windows. No Go toolchain
+AICE ships as a single Go binary for macOS (Apple silicon), Linux and Windows. No Go toolchain
 is needed to install a release.
 
 macOS or Linux:

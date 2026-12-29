@@ -42,7 +42,7 @@ type CuaArtifact struct {
 func CuaDriverArtifact(goos, goarch string) (CuaArtifact, error) {
 	var artifact CuaArtifact
 	switch goos + "/" + goarch {
-	case "darwin/arm64", "darwin/amd64":
+	case "darwin/arm64":
 		artifact = CuaArtifact{"cua-driver-rs-0.38.0-darwin-universal.tar.gz", "121cf20cafd2cfa69dd720e8967350c6406b22e558be6889de7a1ae3343b6d4b"}
 	case "linux/arm64":
 		artifact = CuaArtifact{"cua-driver-rs-0.38.0-linux-arm64.tar.gz", "ed8a51125ade8807c7717c3dde13d62bd31e6275e6b5e2446cf018d0b01d93b3"}

@@ -23,7 +23,6 @@ const (
 // ripgrepAsset maps goos/goarch to the ripgrep release asset that contains the
 // rg binary for that platform.
 var ripgrepAsset = map[string]string{
-	"darwin/amd64":  "ripgrep-15.2.0-x86_64-apple-darwin.tar.gz",
 	"darwin/arm64":  "ripgrep-15.2.0-aarch64-apple-darwin.tar.gz",
 	"linux/amd64":   "ripgrep-15.2.0-x86_64-unknown-linux-musl.tar.gz",
 	"linux/arm64":   "ripgrep-15.2.0-aarch64-unknown-linux-musl.tar.gz",
@@ -34,7 +33,6 @@ var ripgrepAsset = map[string]string{
 // ripgrepSHA256 pins the published SHA-256 of each ripgrepAsset so a tampered
 // or truncated download is rejected before it is executed.
 var ripgrepSHA256 = map[string]string{
-	"darwin/amd64":  "af7825fcc69a2afc7a7aea55fc9af90e26421d8f20fe59df32e233c0b8a231c1",
 	"darwin/arm64":  "3750b2e93f37e0c692657da574d7019a101c0084da05a790c83fd335bad973e4",
 	"linux/amd64":   "33e15bcf1624b25cdd2a55813a47a2f95dbe126268203e76aa6a585d1e7b149c",
 	"linux/arm64":   "800b1e7206afe799dfb5a6901f23147cfaabe0e52210538100f61e86e1740915",
@@ -55,13 +53,11 @@ func portableGitDownloadURL(base string) string {
 // Checksums verified against the same-version npm binaries; see agentbrowser/VENDOR.md.
 var agentBrowserAsset = map[string]string{
 	"darwin/arm64": "agent-browser-darwin-arm64",
-	"darwin/amd64": "agent-browser-darwin-x64",
 	"linux/amd64":  "agent-browser-linux-x64",
 	"linux/arm64":  "agent-browser-linux-arm64",
 }
 var agentBrowserSHA256 = map[string]string{
 	"darwin/arm64": "e52f06476ea0f1d14357c1924ce1d7f1bf08279f2642d74ccfa7ee935c46aea1",
-	"darwin/amd64": "c79d1e0525c0bf79df9eec355269ae40bcda9c4a3fce3f242c24faecaaaeef84",
 	"linux/amd64":  "f8e5f9294bd0da70dda61854f12004fd61c668cd682bfb600cdf6d0df73dea69",
 	"linux/arm64":  "d54d3e1262dc1aa0906e0677adc6d0cbb40d1274631f4cf77136bf23a0bc20e9",
 }

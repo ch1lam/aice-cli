@@ -79,6 +79,8 @@ esac
     def test_platforms_and_pinned_version(self):
         for os_name, goos in [('Darwin', 'darwin'), ('Linux', 'linux')]:
             for arch, goarch in [('arm64', 'arm64'), ('aarch64', 'arm64'), ('x86_64', 'amd64')]:
+                if (goos, goarch) == ('darwin', 'amd64'):
+                    continue
                 with self.subTest(os=os_name, arch=arch):
                     self.env.update(TEST_OS=os_name, TEST_ARCH=arch)
                     self.bundle(goos, goarch)
@@ -88,6 +90,18 @@ esac
         requests = (self.root / 'requests').read_text()
         self.assertNotIn('/releases/latest', requests)
         self.assertIn('/download/v1.2.3/', requests)
+
+    def test_rosetta_shell_installs_arm64(self):
+        self.env['TEST_ARCH'] = 'x86_64'
+        self.mock('sysctl', 'echo 1\n')
+        self.run_install()
+        self.assertEqual(self.target.read_bytes(), NEW_BINARY)
+
+    def test_intel_mac_is_rejected(self):
+        self.env['TEST_ARCH'] = 'x86_64'
+        self.mock('sysctl', 'exit 1\n')
+        self.assertIn('Intel Macs are not supported', self.run_install(False).stderr)
+        self.assertFalse((self.root / 'requests').exists())
 
     def test_default_directory_fresh_install(self):
         self.env.pop('INSTALL_DIR')

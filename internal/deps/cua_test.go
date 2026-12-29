@@ -23,7 +23,7 @@ func TestCuaArtifactsMatchPinnedRelease(t *testing.T) {
 	if err := json.Unmarshal(data, &manifest); err != nil {
 		t.Fatal(err)
 	}
-	for _, platform := range [][2]string{{"darwin", "arm64"}, {"darwin", "amd64"}, {"linux", "arm64"}, {"linux", "amd64"}, {"windows", "arm64"}, {"windows", "amd64"}} {
+	for _, platform := range [][2]string{{"darwin", "arm64"}, {"linux", "arm64"}, {"linux", "amd64"}, {"windows", "arm64"}, {"windows", "amd64"}} {
 		t.Run(platform[0]+"/"+platform[1], func(t *testing.T) {
 			artifact, err := CuaDriverArtifact(platform[0], platform[1])
 			if err != nil {
