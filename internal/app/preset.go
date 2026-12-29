@@ -60,7 +60,7 @@ func (s *interactiveSession) ensurePresetService(ctx context.Context, id string,
 	} else if op.Action == "" {
 		// Setup may have installed the helper or granted OS access behind an
 		// unchanged definition. Drop the cached connection and its failure.
-		if err = s.commitRuntime(current, runtimeChange{mcp: true, reconnect: []string{key}}, nil); err != nil {
+		if err = s.publishSavedMCP(current, key); err != nil {
 			return result, err
 		}
 		result.Applied = true
@@ -110,7 +110,7 @@ func (s *interactiveSession) applyPresetMCP(ctx context.Context, current config.
 	result.Warnings = append(result.Warnings, managed.Warnings...)
 	result.Committed = result.Committed || managed.Committed
 	if managed.Committed {
-		applyErr := s.commitRuntime(next, runtimeChange{mcp: true}, nil)
+		applyErr := s.publishSavedMCP(next)
 		result.Applied = applyErr == nil
 		err = errors.Join(err, applyErr)
 	}

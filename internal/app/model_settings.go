@@ -47,7 +47,7 @@ func (s *interactiveSession) selectProvider(ctx context.Context, value string) (
 	if !providerConfigured(s.providers, next) {
 		return false, credentialNotConfiguredError(s.providers, next)
 	}
-	if err := s.commitRuntime(next, runtimeChange{}, saveSettings(ctx, next.Paths, changes)); err != nil {
+	if err := s.commitRuntime(next, nil, saveSettings(ctx, next.Paths, changes)); err != nil {
 		return false, err
 	}
 	return next.SavedValuesOverridden(changes), nil
@@ -70,7 +70,7 @@ func (s *interactiveSession) selectModel(ctx context.Context, value string) (ove
 	if err != nil {
 		return false, err
 	}
-	if err := s.commitRuntime(next, runtimeChange{}, saveSettings(ctx, next.Paths, changes)); err != nil {
+	if err := s.commitRuntime(next, nil, saveSettings(ctx, next.Paths, changes)); err != nil {
 		return false, err
 	}
 	return next.SavedValuesOverridden(changes), nil
@@ -91,7 +91,7 @@ func (s *interactiveSession) selectThinking(ctx context.Context, value string) (
 	if err != nil {
 		return false, err
 	}
-	if err := s.commitRuntime(next, runtimeChange{}, saveSettings(ctx, next.Paths, changes)); err != nil {
+	if err := s.commitRuntime(next, nil, saveSettings(ctx, next.Paths, changes)); err != nil {
 		return false, err
 	}
 	return next.SavedValuesOverridden(changes), nil

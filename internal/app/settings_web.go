@@ -266,7 +266,7 @@ func (s *interactiveSession) applyWebRequest(ctx context.Context, request intera
 		return result, err
 	}
 	result.Applies = interaction.SettingNextRun
-	err = s.commitRuntime(candidate, runtimeChange{web: &state}, func() error {
+	err = s.commitRuntime(candidate, &state, func() error {
 		_, err := config.SaveWebPatch(ctx, current.Paths, patch)
 		return err
 	})

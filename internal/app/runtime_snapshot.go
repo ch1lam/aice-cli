@@ -40,55 +40,76 @@ func (s *interactiveSession) settingsSnapshot() runtimeSnapshot {
 	return snapshot
 }
 
-type runtimeChange struct {
-	web       *webState
-	mcp       bool
-	reconnect []string
-}
-
-func (s *interactiveSession) commitRuntime(configuration config.Config, change runtimeChange, save func() error) error {
+func (s *interactiveSession) commitRuntime(configuration config.Config, web *webState, save func() error) error {
 	current := s.settingsSnapshot()
-	base := current
-	if change.mcp {
-		base.mcpErr = nil
+	base, derive := current, s.deriveRuntime
+	if web != nil {
+		base.web, derive = *web, s.recomposeRuntime
 	}
-	var err error
-	if change.web != nil || change.mcp {
-		if change.web != nil {
-			base.web = *change.web
-		}
-		base.tools, base.systemPrompt, err = s.sessionTools(configuration, base.web)
-	}
-	next := base
+	next, err := derive(configuration, base)
 	if err == nil {
-		next, err = s.deriveRuntime(configuration, base)
-	}
-	if change.mcp {
-		next.mcp, err = s.reconfigureMCP(current.mcp, configuration, change.reconnect, err)
-	}
-	if err == nil && save != nil {
 		err = save()
 	}
 	if err != nil {
-		if change.web != nil {
-			change.web.closeBackend()
+		if web != nil {
+			web.closeBackend()
 		}
-		if save != nil {
-			return err
-		}
+		return err
+	}
+	s.publishRuntime(next)
+	if web != nil {
+		current.web.closeBackend()
+	}
+	return nil
+}
+
+func (s *interactiveSession) publishSavedMCP(configuration config.Config, reconnect ...string) error {
+	current := s.settingsSnapshot()
+	base := current
+	base.mcpErr = nil
+	next, err := s.recomposeRuntime(configuration, base)
+	if err == nil && (s.guard == nil || s.guardAdapter == nil) {
+		err = fmt.Errorf("MCP Guard is unavailable")
+	}
+	if current.mcp != nil {
+		err = errors.Join(err, s.reconfigureMCP(current.mcp, configuration, reconnect))
+	} else if err == nil {
+		next.mcp, err = s.newMCPOwner(configuration)
+	}
+	return s.publishOrBlock(current, next, configuration, err)
+}
+
+func (s *interactiveSession) publishSavedMCPDeny(configuration config.Config) error {
+	current := s.settingsSnapshot()
+	next, err := s.deriveRuntime(configuration, current)
+	return s.publishOrBlock(current, next, configuration, err)
+}
+
+func (s *interactiveSession) publishOrBlock(current, next runtimeSnapshot, configuration config.Config, err error) error {
+	if err != nil {
 		next = current
 		next.configuration = configuration
 		next.mcpErr = fmt.Errorf("MCP runtime update failed; restart AICE: %w", err)
 		next.modelErr, next.loop = next.mcpErr, nil
 	}
+	s.publishRuntime(next)
+	return err
+}
+
+func (s *interactiveSession) publishRuntime(next runtimeSnapshot) {
 	s.stateMu.Lock()
 	s.runtime = next
 	s.stateMu.Unlock()
 	s.guard.SetSearchTarget(next.web.searchTarget)
-	if err == nil && change.web != nil {
-		current.web.closeBackend()
+}
+
+func (s *interactiveSession) recomposeRuntime(configuration config.Config, base runtimeSnapshot) (runtimeSnapshot, error) {
+	var err error
+	base.tools, base.systemPrompt, err = s.sessionTools(configuration, base.web)
+	if err != nil {
+		return runtimeSnapshot{}, err
 	}
-	return err
+	return s.deriveRuntime(configuration, base)
 }
 
 func (s *interactiveSession) deriveRuntime(configuration config.Config, base runtimeSnapshot) (runtimeSnapshot, error) {
@@ -120,20 +141,15 @@ func resolveRunModel(providers []provider.Provider, configuration config.Config)
 	return model, options, err
 }
 
-func (s *interactiveSession) reconfigureMCP(owner *mcpOwner, configuration config.Config, reconnect []string, err error) (*mcpOwner, error) {
-	if err == nil && (s.guard == nil || s.guardAdapter == nil) {
-		err = fmt.Errorf("MCP Guard is unavailable")
+func (s *interactiveSession) reconfigureMCP(owner *mcpOwner, configuration config.Config, reconnect []string) error {
+	cleanupErr, applyErr := owner.reconfigure(configuration.MCP, reconnect...)
+	if cleanupErr != nil {
+		s.settingsWarning(fmt.Errorf("owned MCP connection cleanup failed"))
 	}
-	if owner != nil {
-		cleanupErr, applyErr := owner.reconfigure(configuration.MCP, reconnect...)
-		if cleanupErr != nil {
-			s.settingsWarning(fmt.Errorf("owned MCP connection cleanup failed"))
-		}
-		return owner, errors.Join(err, applyErr)
-	}
-	if err != nil {
-		return nil, err
-	}
+	return applyErr
+}
+
+func (s *interactiveSession) newMCPOwner(configuration config.Config) (*mcpOwner, error) {
 	if s.application == nil {
 		return nil, fmt.Errorf("MCP application is unavailable")
 	}

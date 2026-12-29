@@ -152,7 +152,7 @@ func (s *interactiveSession) saveWebCredential(ctx context.Context, paths config
 		save = s.application.dependencies.saveWebCredential
 	}
 	next := s.settingsSnapshot().configuration.WithWebCredential(id, secret)
-	return s.commitRuntime(next, runtimeChange{}, func() error { return save(ctx, paths, id, secret) })
+	return s.commitRuntime(next, nil, func() error { return save(ctx, paths, id, secret) })
 }
 
 func (s *interactiveSession) webAddInstance(ctx context.Context, ui *interaction.AuthInteraction) (actionResult, error) {
@@ -393,7 +393,7 @@ func (s *interactiveSession) saveWeb(ctx context.Context, patch config.WebPatch,
 	if err != nil {
 		return actionResult{}, err
 	}
-	err = s.commitRuntime(candidate, runtimeChange{web: &state}, func() error {
+	err = s.commitRuntime(candidate, &state, func() error {
 		if _, err := config.SaveWebPatch(ctx, current.Paths, patch); err != nil {
 			return fmt.Errorf("app: save web settings; current Session unchanged: %w", err)
 		}

@@ -29,7 +29,7 @@ func TestInteractiveImageReaderSurvivesToolRebuild(t *testing.T) {
 			runner := frontend.Runner
 			// An MCP publication rebuilds the Session tools from the base set.
 			session := runner.(*interactiveSession)
-			if err := session.commitRuntime(session.runtime.configuration, runtimeChange{mcp: true}, nil); err != nil {
+			if err := session.publishSavedMCP(session.runtime.configuration); err != nil {
 				return err
 			}
 			return runInteractive(ctx, runner, "inspect", nil)

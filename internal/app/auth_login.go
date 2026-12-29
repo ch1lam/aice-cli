@@ -155,7 +155,7 @@ func (s *interactiveSession) login(
 		}
 		return fmt.Errorf("credential saved to %s, but preferences and current Session were not changed: %w", path, err)
 	}
-	if err := s.commitRuntime(configuration, runtimeChange{}, save); err != nil {
+	if err := s.commitRuntime(configuration, nil, save); err != nil {
 		return result, err
 	}
 	defer func() {

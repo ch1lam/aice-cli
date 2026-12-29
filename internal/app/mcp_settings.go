@@ -48,7 +48,7 @@ func (s *interactiveSession) runMCPSettings(ctx context.Context, revision *uint6
 	}
 	if op.Action == "reconnect" {
 		changed, resources = true, true
-		if err := s.commitRuntime(current, runtimeChange{mcp: true, reconnect: []string{op.Key}}, nil); err != nil {
+		if err := s.publishSavedMCP(current, op.Key); err != nil {
 			return result, err
 		}
 		owner = s.settingsSnapshot().mcp
@@ -62,13 +62,13 @@ func (s *interactiveSession) runMCPSettings(ctx context.Context, revision *uint6
 		if op.Action == "deny" {
 			// Publish the persisted decision even if writer cleanup failed. The
 			// active service is revoked without replacing a live Run's resources.
-			err = errors.Join(err, s.commitRuntime(next, runtimeChange{}, nil))
+			err = errors.Join(err, s.publishSavedMCPDeny(next))
 			if owner != nil {
 				err = errors.Join(err, owner.Revoke(op.Key))
 			}
 			result.Applied = true
 		} else {
-			applyErr := s.commitRuntime(next, runtimeChange{mcp: true}, nil)
+			applyErr := s.publishSavedMCP(next)
 			result.Applied = applyErr == nil
 			err = errors.Join(err, applyErr)
 		}
