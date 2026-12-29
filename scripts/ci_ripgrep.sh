@@ -24,7 +24,11 @@ fi
 [ "$got" = "$sha256" ] || { echo "ripgrep checksum mismatch: $got" >&2; exit 1; }
 
 case "$asset" in
-	*.zip) unzip -q "$asset"; directory="$(cygpath -w "$PWD/${asset%.zip}")" ;;
+	*.zip)
+		# Git Bash has no unzip, and its GNU tar cannot read zip archives.
+		"$(cygpath "$SYSTEMROOT")/System32/tar.exe" -xf "$asset"
+		directory="$(cygpath -w "$PWD/${asset%.zip}")"
+		;;
 	*) tar -xzf "$asset"; directory="$PWD/${asset%.tar.gz}" ;;
 esac
 echo "$directory" >> "$GITHUB_PATH"
