@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/ch1lam/aice-cli/internal/llm"
+	"github.com/ch1lam/aice-cli/internal/lockedfile"
 )
 
 const (
@@ -34,6 +35,7 @@ const (
 	// reported like any other.
 	taskMaxRuntime     = 10 * time.Hour
 	taskTerminateGrace = 2 * time.Second
+	taskRemoveTimeout  = 5 * time.Second
 	taskPreviewBytes   = 2 << 10
 	taskPollInterval   = time.Second
 )
@@ -625,8 +627,10 @@ func (t *Tasks) KillAll() (notice llm.UserMessage, ok bool) {
 		notice, _ = renderNotice(statuses, 0)
 		ok = true
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), taskRemoveTimeout)
+	defer cancel()
 	for _, current := range tasks {
-		_ = os.Remove(current.path)
+		_ = lockedfile.RemoveAll(ctx, current.path)
 	}
 	return notice, ok
 }
@@ -642,7 +646,9 @@ func (t *Tasks) Close() error {
 	t.mu.Unlock()
 	t.stop()
 	t.wg.Wait()
-	if err := os.RemoveAll(t.dir); err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), taskRemoveTimeout)
+	defer cancel()
+	if err := lockedfile.RemoveAll(ctx, t.dir); err != nil {
 		return fmt.Errorf("tool: remove task output: %w", err)
 	}
 	return nil

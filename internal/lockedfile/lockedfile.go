@@ -85,9 +85,22 @@ func Write(ctx context.Context, path string, data []byte) error {
 // temporary file. The destination is never removed first, so readers always
 // see a complete file.
 func rename(ctx context.Context, source, target string, renameFile func(string, string) error, windows bool) error {
-	return retry(ctx, func() error { return renameFile(source, target) }, func(err error) bool {
-		return windows && (errors.Is(err, accessDenied) || errors.Is(err, sharingViolation))
-	})
+	return retry(ctx, func() error { return renameFile(source, target) }, func(err error) bool { return windows && sharingConflict(err) })
+}
+
+// RemoveAll deletes path and its contents, retrying Windows sharing conflicts
+// until ctx ends: a terminated process can hold its files open for a moment
+// after its exit is requested.
+func RemoveAll(ctx context.Context, path string) error {
+	return removeAll(ctx, path, os.RemoveAll, runtime.GOOS == "windows")
+}
+
+func removeAll(ctx context.Context, path string, remove func(string) error, windows bool) error {
+	return retry(ctx, func() error { return remove(path) }, func(err error) bool { return windows && sharingConflict(err) })
+}
+
+func sharingConflict(err error) bool {
+	return errors.Is(err, accessDenied) || errors.Is(err, sharingViolation)
 }
 
 // retry runs attempt until it succeeds, fails with a non-retryable error, or

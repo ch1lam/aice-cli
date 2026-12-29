@@ -187,6 +187,36 @@ func TestRenamePersistentConflict(t *testing.T) {
 	}
 }
 
+func TestRemoveAllRetriesWindowsSharingConflicts(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name         string
+		windows      bool
+		held         int
+		wantErr      error
+		wantAttempts int
+	}{
+		{name: "Windows file released later", windows: true, held: 2, wantAttempts: 3},
+		{name: "Unix does not retry", held: 2, wantErr: sharingViolation, wantAttempts: 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				attempts := 0
+				err := removeAll(t.Context(), "output", func(path string) error {
+					attempts++
+					if attempts <= tt.held {
+						return &os.PathError{Op: "unlinkat", Path: path, Err: sharingViolation}
+					}
+					return nil
+				}, tt.windows)
+				if !errors.Is(err, tt.wantErr) || attempts != tt.wantAttempts {
+					t.Fatalf("removeAll = %v after %d attempts, want %v after %d", err, attempts, tt.wantErr, tt.wantAttempts)
+				}
+			})
+		})
+	}
+}
+
 func TestWriteCanceledPreservesTarget(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
