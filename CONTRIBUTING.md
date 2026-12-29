@@ -56,6 +56,9 @@ go test ./...
 go vet ./...
 ```
 
+To run both before every push, enable the repository's hook once with
+`git config core.hooksPath .githooks`; `git push --no-verify` skips it.
+
 The collaboration guide adds race, lint and integration checks where needed.
 Documentation-only changes need `git diff --check` and checks of changed links,
 anchors and examples; they do not require the full Go suite. External services,

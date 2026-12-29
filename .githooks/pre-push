@@ -1,0 +1,9 @@
+#!/bin/sh
+# Enable with: git config core.hooksPath .githooks
+set -eu
+# Git exports GIT_DIR and friends to hooks; tests that run git in temporary
+# repositories must not inherit them.
+unset $(git rev-parse --local-env-vars)
+cd "$(git rev-parse --show-toplevel)"
+go vet ./...
+go test ./...
