@@ -1,5 +1,7 @@
 name: ci
 
+# macOS runs in macos.yml, so waiting for a macOS runner never delays the
+# results here.
 on:
   push:
     branches: [main]
@@ -8,9 +10,87 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
-    uses: ./.github/workflows/verify.yml
+    name: test (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, os: ubuntu-latest }
+          - { name: windows-tui, os: windows-latest, packages: ./internal/tui }
+          - { name: windows-app, os: windows-latest, packages: ./internal/app }
+          - { name: windows-rest, os: windows-latest }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          cache-id: ${{ matrix.name }}
+
+      - name: Test
+        if: runner.os != 'Windows'
+        run: go test -race ./...
+
+      # Bound race-test process pressure: Windows runners have intermittently
+      # failed to start ripgrep with STATUS_NO_MEMORY (0xc0000017).
+      - name: Test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          PACKAGES: ${{ matrix.packages }}
+        run: |
+          $packages = $env:PACKAGES
+          if (-not $packages) {
+            $packages = go list ./... | Where-Object { $_ -notmatch '/internal/(app|tui)$' }
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          go test -race -p 1 -parallel 2 $packages
+
+      - name: Test Windows installer offline (Windows PowerShell 5.1)
+        if: matrix.name == 'windows-rest'
+        shell: powershell
+        run: ./scripts/test_install.ps1
+
+      - name: Test Windows installer offline (PowerShell 7)
+        if: matrix.name == 'windows-rest'
+        shell: pwsh
+        run: ./scripts/test_install.ps1
+
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          cache-id: static
+
+      - name: Vet every platform
+        run: |
+          for os in linux windows darwin; do
+            echo "vet $os"
+            GOOS=$os go vet ./...
+          done
+
+      - name: Test Unix installer offline
+        run: |
+          sh -n scripts/install.sh
+          python3 scripts/test_install.py
+
+      - name: Test evaluation tools offline
+        run: python3 -m unittest evals.harbor.test_compare evals.tasks.test_tasks evals.change_check.test_run
 
   docs-follow-code:
     if: github.event_name == 'pull_request'
@@ -25,7 +105,7 @@ jobs:
         uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
 
       # Code with a "Documented in" pointer must change with its guide section,
       # or a commit must explain why with a "Docs-unchanged:" trailer.

@@ -1,0 +1,35 @@
+name: macos
+
+# macos-watch.yml replaces a run that gets no runner.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          cache-id: macos
+
+      - name: Test
+        run: go test -race ./...
+
+      - name: Test Unix installer offline
+        run: |
+          sh -n scripts/install.sh
+          python3 scripts/test_install.py

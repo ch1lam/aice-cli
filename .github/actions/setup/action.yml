@@ -1,0 +1,43 @@
+name: setup
+description: Go with a build cache refreshed on every commit, and the pinned ripgrep.
+inputs:
+  cache-id:
+    description: Separates the caches of jobs that build different packages.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Set up Go
+      uses: actions/setup-go@v6
+      with:
+        go-version-file: go.mod
+        cache: false
+
+    # Windows runners have a slow C: drive; RUNNER_TEMP is on D:.
+    - name: Locate Go caches
+      id: go
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ "$RUNNER_OS" = Windows ]; then
+          export GOCACHE="$RUNNER_TEMP\\go-build" GOMODCACHE="$RUNNER_TEMP\\go-mod"
+          printf 'GOCACHE=%s\nGOMODCACHE=%s\n' "$GOCACHE" "$GOMODCACHE" >> "$GITHUB_ENV"
+        fi
+        printf 'build=%s\nmod=%s\n' "$(go env GOCACHE)" "$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+
+    # Caches are immutable, so each commit saves its own and starts from the
+    # newest earlier one.
+    - name: Cache Go builds and test results
+      uses: actions/cache@v6
+      with:
+        path: |
+          ${{ steps.go.outputs.build }}
+          ${{ steps.go.outputs.mod }}
+        key: go-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache-id }}-${{ hashFiles('go.sum', 'go.mod') }}-${{ github.sha }}
+        restore-keys: |
+          go-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache-id }}-${{ hashFiles('go.sum', 'go.mod') }}-
+          go-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache-id }}-
+
+    - name: Install ripgrep
+      shell: bash
+      run: ./scripts/ci_ripgrep.sh

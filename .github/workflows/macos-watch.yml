@@ -1,0 +1,63 @@
+name: macos-watch
+
+# GitHub's arm64 macOS runners are short of capacity: a job either starts
+# within seconds or often waits 15 minutes only to be cancelled unstarted
+# (https://github.com/actions/runner-images/issues/15291). Ask for a new
+# runner after 5 minutes instead. Only a job that never started is replaced,
+# so a test failure is never retried.
+on:
+  workflow_run:
+    workflows: [macos]
+    types: [requested]
+
+permissions:
+  actions: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Request another runner while none starts the job
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT: ${{ github.event.workflow_run.event }}
+        run: |
+          set -euo pipefail
+          run="repos/$GH_REPO/actions/runs/$RUN"
+          run_status() { gh api "$run" -q .status; }
+          started() { gh api "$run/jobs" -q 'any(.jobs[]; .steps | length > 0)'; }
+
+          for attempt in 1 2 3; do
+            for _ in $(seq 20); do
+              sleep 15
+              if [ "$(started)" = true ]; then
+                echo "Attempt $attempt has a runner."
+                exit 0
+              fi
+              if [ "$(run_status)" = completed ]; then
+                echo "The run ended without a runner: cancelled by a person, a newer push or GitHub."
+                exit 0
+              fi
+            done
+            echo "::notice::macOS attempt $attempt got no runner in 5 minutes; requesting another."
+            gh run cancel "$RUN"
+            for _ in $(seq 40); do
+              [ "$(run_status)" != completed ] || break
+              sleep 3
+            done
+            # Rerunning an outdated run would cancel the newer one.
+            latest="$(gh api -X GET "repos/$GH_REPO/actions/workflows/$WORKFLOW/runs" \
+              -f branch="$BRANCH" -f event="$EVENT" -F per_page=1 -q '.workflow_runs[0].id')"
+            if [ "$latest" != "$RUN" ]; then
+              echo "A newer run replaced this one."
+              exit 0
+            fi
+            # The job may have started just before the cancellation; run it again too.
+            gh run rerun "$RUN"
+          done
+          echo "::warning::The last macOS attempt waits for GitHub's own 15-minute limit."
