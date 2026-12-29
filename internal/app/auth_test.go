@@ -23,8 +23,6 @@ func authTestPaths(t *testing.T) config.Paths {
 	return config.Paths{GlobalAuth: filepath.Join(dir, "auth.json"), GlobalSettings: filepath.Join(dir, "settings.json"), GlobalTrust: filepath.Join(dir, "trust.json"), BinDir: filepath.Join(dir, "bin")}
 }
 
-// fakeModelApplication serves the default providers with a fake model
-// service, as a Session's application does with the real one.
 func fakeModelApplication() *application {
 	return &application{dependencies: dependencies{
 		providers: defaultProviders(),

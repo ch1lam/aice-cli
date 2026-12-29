@@ -204,8 +204,6 @@ func TestCodexAndAPIDefaultContextWindowsDiffer(t *testing.T) {
 	}
 }
 
-// The status line and /usage show the current model's context_windows
-// override and follow the model the user switches to.
 func TestContextWindowOverrideFollowsSelectedModel(t *testing.T) {
 	t.Parallel()
 	configuration := config.Config{Provider: "openai-codex", Model: "gpt-5.6-terra", Paths: authTestPaths(t), ContextWindows: map[string]int64{

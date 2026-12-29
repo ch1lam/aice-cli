@@ -10,13 +10,10 @@ import (
 	"github.com/ch1lam/aice-cli/internal/provider/custom"
 )
 
-// contextWindowOverride is the context_windows entry for model, or zero.
 func contextWindowOverride(model llm.Model, configuration config.Config) int64 {
 	return configuration.ContextWindows[string(model.Provider)+"/"+model.ID]
 }
 
-// applyContextWindow gives model its context_windows override. Every model a
-// Session holds has been through it, so displays read model.ContextWindow.
 func applyContextWindow(model llm.Model, configuration config.Config) llm.Model {
 	if window := contextWindowOverride(model, configuration); window > 0 {
 		model.ContextWindow = window
@@ -43,7 +40,6 @@ func (s *interactiveSession) contextSnapshot() interaction.DisplayContext {
 	return s.contextSnapshotFor(s.settingsSnapshot())
 }
 
-// contextSnapshotFor estimates the current history's context under settings.
 func (s *interactiveSession) contextSnapshotFor(settings runtimeSnapshot) interaction.DisplayContext {
 	history, err := s.conversation.sideSnapshot()
 	if err != nil {

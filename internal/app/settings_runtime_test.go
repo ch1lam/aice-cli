@@ -23,14 +23,11 @@ import (
 	"github.com/ch1lam/aice-cli/internal/tui"
 )
 
-// runtimeFixture starts interactive Sessions over one set of settings files
-// and one workspace. Every model service it builds records into recorder.
 type runtimeFixture struct {
-	t         *testing.T
-	paths     config.Paths
-	workspace string
-	recorder  *sharedRecorder
-	// modelFails makes building a model service fail.
+	t          *testing.T
+	paths      config.Paths
+	workspace  string
+	recorder   *sharedRecorder
 	modelFails atomic.Bool
 }
 
@@ -50,7 +47,6 @@ func newRuntimeFixture(t *testing.T) *runtimeFixture {
 	return f
 }
 
-// start runs one interactive startup and hands its Session to run.
 func (f *runtimeFixture) start(run func(context.Context, *interactiveSession)) {
 	t := f.t
 	t.Helper()
@@ -88,8 +84,6 @@ func (f *runtimeFixture) start(run func(context.Context, *interactiveSession)) {
 	}
 }
 
-// sharedRecorder answers every model service built during a test, so the
-// request a Session sends is recorded whichever Loop sends it.
 type sharedRecorder struct {
 	mu       sync.Mutex
 	requests []llm.Request
@@ -111,8 +105,6 @@ func (r *sharedRecorder) recorded() []llm.Request {
 	return slices.Clone(r.requests)
 }
 
-// settingsEntryPoint is one way a frontend changes settings. observable is
-// false for a change that alters nothing a run uses.
 type settingsEntryPoint struct {
 	name       string
 	observable bool
@@ -182,10 +174,6 @@ func settingsEntryPoints() []settingsEntryPoint {
 	}
 }
 
-// runtimeObservation is what a person or the model service can observe of a
-// Session's runtime: the status line, the Settings rows that describe the
-// model, tools and limits, the Guard's web_search decision, and the request
-// and context display of the next prompt.
 type runtimeObservation struct {
 	state    interaction.RuntimeState
 	fields   map[string]string
@@ -195,8 +183,6 @@ type runtimeObservation struct {
 	context  *interaction.DisplayContext
 }
 
-// observeRuntime reads the published runtime, then sends one prompt and
-// records the requests it produces.
 func observeRuntime(ctx context.Context, t *testing.T, s *interactiveSession, recorder *sharedRecorder) runtimeObservation {
 	t.Helper()
 	observed := runtimeObservation{state: s.RuntimeState(), fields: map[string]string{}}
@@ -205,8 +191,6 @@ func observeRuntime(ctx context.Context, t *testing.T, s *interactiveSession, re
 		t.Fatal(err)
 	}
 	for _, field := range read.Fields {
-		// A credential row names where the credential came from, which a
-		// change made in this Session reports as a runtime selection.
 		if field.Category == "models" || field.Category == "limits" || field.Category == "tools" {
 			if !strings.HasPrefix(field.ID, "account.") {
 				observed.fields[field.ID] = field.Effective + " | " + field.Description
@@ -236,14 +220,10 @@ func observeRuntime(ctx context.Context, t *testing.T, s *interactiveSession, re
 	return observed
 }
 
-// TestSettingsChangesPublishWhatAFreshStartDerives pins every settings entry
-// point a frontend calls: after the change, what the Session shows and sends
-// equals what a new Session started from the saved files shows and sends.
 func TestSettingsChangesPublishWhatAFreshStartDerives(t *testing.T) {
 	for _, entry := range settingsEntryPoints() {
 		t.Run(entry.name, func(t *testing.T) {
 			f := newRuntimeFixture(t)
-			// Each Session sends its first prompt from an empty history.
 			var before, changed, fresh runtimeObservation
 			f.start(func(ctx context.Context, s *interactiveSession) {
 				before = observeRuntime(ctx, t, s, f.recorder)
@@ -267,15 +247,10 @@ func TestSettingsChangesPublishWhatAFreshStartDerives(t *testing.T) {
 	}
 }
 
-// TestFailedMCPUpdateBlocksRunsUntilAnMCPChangeSucceeds pins the Session
-// after an MCP change was saved but could not be published: runs stay blocked
-// until an MCP change succeeds. Model, provider, credential, thinking, web,
-// Settings and MCP deny changes all keep the block.
 func TestFailedMCPUpdateBlocksRunsUntilAnMCPChangeSucceeds(t *testing.T) {
 	resumes := map[string]bool{"MCP add": true}
 	for _, entry := range settingsEntryPoints() {
 		if entry.name == "MCP deny" {
-			// Deny the service whose update was saved but not published.
 			entry.change = func(ctx context.Context, t *testing.T, s *interactiveSession) error {
 				revision, _ := s.settingsStatus()
 				_, err := s.RunSettingsAction(ctx, revision, interaction.CommandRequest{Name: "mcp", Arguments: "deny user:first", Auth: mcpTestInput(t, "confirm")})
@@ -310,9 +285,6 @@ func TestFailedMCPUpdateBlocksRunsUntilAnMCPChangeSucceeds(t *testing.T) {
 	}
 }
 
-// TestSettingsChangesKeepStartupInstructions pins that instruction files are
-// read once, at startup: settings changes recompose the system prompt over
-// the new tools from the instruction text read then, not from the files.
 func TestSettingsChangesKeepStartupInstructions(t *testing.T) {
 	f := newRuntimeFixture(t)
 	instructions := filepath.Join(filepath.Dir(f.paths.GlobalSettings), "APPEND_SYSTEM.md")
@@ -344,8 +316,6 @@ func TestSettingsChangesKeepStartupInstructions(t *testing.T) {
 	})
 }
 
-// runtimeDifferences lists what differs between two observations. Request
-// messages carry timestamps, so only what settings decide is compared.
 func runtimeDifferences(got, want runtimeObservation) []string {
 	var differences []string
 	differ := func(format string, args ...any) { differences = append(differences, fmt.Sprintf(format, args...)) }

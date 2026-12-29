@@ -10,37 +10,23 @@ import (
 	"github.com/ch1lam/aice-cli/internal/provider"
 )
 
-// runtimeSnapshot is the settings-derived runtime of a run: the configuration
-// and everything derived from it. An interactive Session publishes one at a
-// time through commitRuntime; a run, a side thread or a Settings read keeps
-// the copy it took.
 type runtimeSnapshot struct {
 	configuration config.Config
-	// mcp and web are the resources their own settings replace; tools and
-	// systemPrompt are composed over them.
-	mcp          *mcpOwner
-	web          webState
-	tools        []agent.Tool
-	systemPrompt string
-	// mcpErr is an MCP change that was saved but could not be published. It
-	// blocks runs over the capabilities it left behind until an MCP change
-	// succeeds.
-	mcpErr  error
-	model   llm.Model
-	options llm.StreamOptions
-	// modelErr blocks runs; loop is nil while it does or while no
-	// credential is configured.
-	modelErr error
-	loop     *agent.Loop
+	mcp           *mcpOwner
+	web           webState
+	tools         []agent.Tool
+	systemPrompt  string
+	mcpErr        error
+	model         llm.Model
+	options       llm.StreamOptions
+	modelErr      error
+	loop          *agent.Loop
 }
 
-// configured is the model this runtime runs on, without a service yet.
 func (r runtimeSnapshot) configured() configuredModel {
 	return configuredModel{configuration: r.configuration, model: r.model, options: r.options}
 }
 
-// settingsSnapshot returns a copy of the published runtime: its tools, model
-// and options are the caller's own.
 func (s *interactiveSession) settingsSnapshot() runtimeSnapshot {
 	if s == nil {
 		return runtimeSnapshot{}
@@ -54,25 +40,12 @@ func (s *interactiveSession) settingsSnapshot() runtimeSnapshot {
 	return snapshot
 }
 
-// runtimeChange is what a settings commit replaces besides the configuration.
-// Only the settings that own a resource replace it, and only then are tools
-// and the system prompt recomposed, from the instructions read at startup.
 type runtimeChange struct {
-	// web is the state a web setting bound; nil keeps the published one.
-	web *webState
-	// mcp brings the MCP owner to the configuration, restarting the
-	// services named in reconnect.
+	web       *webState
 	mcp       bool
 	reconnect []string
 }
 
-// commitRuntime is the one way the published runtime changes: it replaces it
-// with the one configuration implies. It derives the runtime before calling
-// save, so a change that cannot run saves nothing; save persists the change
-// and applies whatever must precede publication. MCP changes pass no save,
-// being saved already: a runtime that cannot be derived is then published
-// with runs blocked, so a saved narrower policy never leaves an older
-// runtime executable.
 func (s *interactiveSession) commitRuntime(configuration config.Config, change runtimeChange, save func() error) error {
 	current := s.settingsSnapshot()
 	base := current
@@ -118,9 +91,6 @@ func (s *interactiveSession) commitRuntime(configuration config.Config, change r
 	return err
 }
 
-// deriveRuntime derives the model, its options and the Loop configuration
-// implies over base's MCP owner, web state, tools and system prompt. A base
-// blocked by a failed MCP change stays blocked.
 func (s *interactiveSession) deriveRuntime(configuration config.Config, base runtimeSnapshot) (runtimeSnapshot, error) {
 	next := base
 	next.configuration = configuration
@@ -140,9 +110,6 @@ func (s *interactiveSession) deriveRuntime(configuration config.Config, base run
 	return next, nil
 }
 
-// resolveRunModel resolves the model and options configuration selects. An
-// unavailable model resolves to a placeholder that keeps its name for
-// display, with the error that blocks runs until another model is selected.
 func resolveRunModel(providers []provider.Provider, configuration config.Config) (llm.Model, llm.StreamOptions, error) {
 	model, options, err := resolveModelSettings(providers, configuration)
 	var unavailable *unavailableModelError
@@ -153,9 +120,6 @@ func resolveRunModel(providers []provider.Provider, configuration config.Config)
 	return model, options, err
 }
 
-// reconfigureMCP brings owner to configuration even when the runtime over it
-// could not be derived (err), so changed services lose their connections and
-// grants either way. Without an owner it creates one for a derived runtime.
 func (s *interactiveSession) reconfigureMCP(owner *mcpOwner, configuration config.Config, reconnect []string, err error) (*mcpOwner, error) {
 	if err == nil && (s.guard == nil || s.guardAdapter == nil) {
 		err = fmt.Errorf("MCP Guard is unavailable")
@@ -176,9 +140,6 @@ func (s *interactiveSession) reconfigureMCP(owner *mcpOwner, configuration confi
 	return s.application.newConfiguredMCPOwner(configuration, s.guard, s.guardAdapter.yolo)
 }
 
-// sessionTools composes the Session base tools with web and optional
-// capabilities for configuration, and the system prompt over them from the
-// instructions read at startup.
 func (s *interactiveSession) sessionTools(configuration config.Config, web webState) ([]agent.Tool, string, error) {
 	tools, err := composeTools(s.baseTools, web, configuration)
 	if err != nil {
@@ -187,8 +148,6 @@ func (s *interactiveSession) sessionTools(configuration config.Config, web webSt
 	return tools, s.instructions.systemPrompt(tools, s.workspace, s.skills), nil
 }
 
-// sessionLoop builds a Loop over tools that keeps the Session's
-// workspace-scoped Guard, its memory-only grants and its Ask handler.
 func (s *interactiveSession) sessionLoop(configuration config.Config, tools []agent.Tool) (*agent.Loop, error) {
 	if s == nil || s.application == nil {
 		return nil, fmt.Errorf("app: application is required")
@@ -196,9 +155,6 @@ func (s *interactiveSession) sessionLoop(configuration config.Config, tools []ag
 	return s.application.newRunLoop(configuredModel{configuration: configuration}, tools, s.guardAdapter, s.runPolicy(configuration))
 }
 
-// runPolicy is the Session's for its runs: the person answers Guard asks,
-// configuration sets the limits, and a frontend that follows subagents
-// receives them.
 func (s *interactiveSession) runPolicy(configuration config.Config) runPolicy {
 	return runPolicy{ask: s.handleGuardAsk, limits: runLimits(configuration), publish: s.agentPublisher(), describe: s.toolDescriber()}
 }

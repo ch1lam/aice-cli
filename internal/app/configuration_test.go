@@ -176,10 +176,6 @@ func TestCustomLoginPersistsOnePreferenceBatchAndReportsFailure(t *testing.T) {
 	}
 }
 
-// TestCustomLoginPublishesItsEndpointOnlyOnCommit pins that a custom login
-// prepares its endpoint on its own configuration: a failed login leaves the
-// published configuration's endpoint unchanged, and a published configuration
-// without base URLs still takes the endpoint of a successful login.
 func TestCustomLoginPublishesItsEndpointOnlyOnCommit(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {

@@ -24,8 +24,6 @@ import (
 	"github.com/ch1lam/aice-cli/internal/tool"
 )
 
-// savedPreferences returns the global settings file as decoded JSON; a file
-// that was never written reads as empty.
 func savedPreferences(t *testing.T, paths config.Paths) map[string]any {
 	t.Helper()
 	data, err := os.ReadFile(paths.GlobalSettings)
@@ -42,9 +40,6 @@ func savedPreferences(t *testing.T, paths config.Paths) map[string]any {
 	return values
 }
 
-// blockSettingsWrites makes every later save of the global settings file fail
-// for real: its lock path becomes a directory while the file stays readable.
-// The returned function lifts the block.
 func blockSettingsWrites(t *testing.T, paths config.Paths) (unblock func()) {
 	t.Helper()
 	lock := paths.GlobalSettings + ".lock"
@@ -61,8 +56,6 @@ func blockSettingsWrites(t *testing.T, paths config.Paths) (unblock func()) {
 	}
 }
 
-// holdSettingsLock takes the global settings lock as another AICE process
-// would, so saves wait until the returned function releases it.
 func holdSettingsLock(t *testing.T, paths config.Paths) (release func()) {
 	t.Helper()
 	unlock, err := lockedfile.Lock(t.Context(), paths.GlobalSettings)
@@ -76,8 +69,6 @@ func holdSettingsLock(t *testing.T, paths config.Paths) (release func()) {
 	}
 }
 
-// waitForSettingsChange returns once a settings change holds its reservation.
-// The change must still be running: its save waits on a held settings lock.
 func waitForSettingsChange(t *testing.T, s *interactiveSession, done <-chan error) {
 	t.Helper()
 	for {
@@ -93,9 +84,6 @@ func waitForSettingsChange(t *testing.T, s *interactiveSession, done <-chan erro
 	}
 }
 
-// newAPIKeyLoginSession returns a session for /login API-key tests: the key
-// save succeeds, preferences are written under a temporary settings file, and
-// rebuilt models answer "ready". Tests override the dependency they exercise.
 func newAPIKeyLoginSession(t *testing.T, model llm.Model, configuration config.Config) *interactiveSession {
 	configuration.Paths = authTestPaths(t)
 	return &interactiveSession{

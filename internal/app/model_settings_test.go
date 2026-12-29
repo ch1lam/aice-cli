@@ -117,7 +117,6 @@ func TestModelSettingsEntryPoints(t *testing.T) {
 					if s.runtime.configuration.Provider != selection.provider || s.runtime.model.ID != selection.model || s.runtime.configuration.Model != selection.model || s.runtime.configuration.Thinking != selection.requested || s.runtime.options.Thinking != selection.effective {
 						t.Fatalf("selection = %s/%s requested=%s effective=%s", s.runtime.configuration.Provider, s.runtime.model.ID, s.runtime.configuration.Thinking, s.runtime.options.Thinking)
 					}
-					// Each selection publishes a Loop over the selected service.
 					if rebuilds != 1 || s.runtime.loop == originalLoop {
 						t.Fatalf("published Loop not built for the selection: %d builds", rebuilds)
 					}

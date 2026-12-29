@@ -63,8 +63,6 @@ var mcpToolsExcluded = map[string]bool{"tool_search": true, "mcp_resource_list":
 // that may outlive the run: it has no MCP binding, and its asks reach the
 // frontend labeled with its task.
 type delegation struct {
-	// runPolicy is the main run's: children's Loops keep its asks and
-	// limits, and reach the frontend it publishes to.
 	runPolicy
 	app *application
 	// models resolves the children's model once, on the first call that
@@ -91,10 +89,6 @@ type delegation struct {
 	worktrees string
 }
 
-// newDelegation freezes a main run's settings for the subagents it starts:
-// parent is the run's model, runtime its frozen settings and scope its
-// Session and MCP binding. sessionDir holds child Sessions; empty keeps
-// them in memory.
 func (a *application) newDelegation(
 	parent configuredModel,
 	runtime runtimeSnapshot,

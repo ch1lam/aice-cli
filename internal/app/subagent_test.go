@@ -144,8 +144,6 @@ func (m *subagentModel) Stream(_ context.Context, request llm.Request) (llm.Stre
 	return textEventStream(request.Model, "parent done", llm.Usage{InputTokens: 2, TotalTokens: 2}, llm.StopReasonStop), nil
 }
 
-// Print has no one to ask, so a subagent that auto mode keeps blocking stops
-// at the denial fuse, as the main agent does, and the parent goes on.
 func TestApplicationPrintSubagentStopsAtAutoModeFuse(t *testing.T) {
 	t.Parallel()
 	workspace := t.TempDir()
@@ -177,9 +175,6 @@ func TestApplicationPrintSubagentStopsAtAutoModeFuse(t *testing.T) {
 	}
 }
 
-// blockedChildModel delegates once to a child that runs a new command each
-// step. Tool-free side calls, the classifier's among them, get no verdict,
-// so auto mode blocks every command.
 type blockedChildModel struct {
 	mu            sync.Mutex
 	parent, child []llm.Request
@@ -197,8 +192,6 @@ func (m *blockedChildModel) Stream(_ context.Context, request llm.Request) (llm.
 	}
 	if strings.Contains(request.SystemPrompt, "# Subagent") {
 		m.child = append(m.child, request)
-		// A child without the fuse would run on; end it so the test fails
-		// on the count instead of hanging.
 		if n := len(m.child); n <= autoBlockStreak+1 {
 			return call(fmt.Sprint("c", n), "bash", map[string]any{"command": fmt.Sprintf("touch out%d.txt", n), "description": "create a file"}), nil
 		}

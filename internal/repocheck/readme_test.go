@@ -11,8 +11,6 @@ import (
 
 var markdownLinkTarget = regexp.MustCompile(`\]\(([^)\s]+)\)`)
 
-// readmeShape is the language-independent structure of a README: heading
-// levels in order, code fences, table rows and link targets.
 type readmeShape struct {
 	headings []int
 	fences   int
@@ -34,7 +32,6 @@ func shapeOf(markdown string) readmeShape {
 	}
 	for _, m := range markdownLinkTarget.FindAllStringSubmatch(markdown, -1) {
 		target := strings.TrimPrefix(m[1], "./")
-		// In-page anchors are translated headings; the two READMEs link each other.
 		if strings.HasPrefix(target, "#") || target == "README.md" || target == "README-zh.md" {
 			continue
 		}

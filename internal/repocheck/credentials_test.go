@@ -13,8 +13,6 @@ import (
 
 var credentialEnvName = regexp.MustCompile(`_(API_KEY|TOKEN|SECRET|PASSWORD)$`)
 
-// requiresIntegration reports whether a //go:build expression is false for
-// every assignment of its other tags while the integration tag is off.
 func requiresIntegration(expr constraint.Expr) bool {
 	var tags []string
 	expr.Eval(func(tag string) bool {
@@ -39,9 +37,6 @@ func requiresIntegration(expr constraint.Expr) bool {
 	return true
 }
 
-// credentialRead names the credential an os.Getenv or os.LookupEnv call
-// reads: a literal ending in _API_KEY, _TOKEN, _SECRET or _PASSWORD, or a
-// config.Env…APIKey constant. It returns "" for any other call.
 func credentialRead(call *ast.CallExpr) string {
 	fun, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok || len(call.Args) != 1 {

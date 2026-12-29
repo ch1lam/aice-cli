@@ -697,8 +697,6 @@ func (s *interactiveSession) RuntimeState() interaction.RuntimeState {
 	return state
 }
 
-// usageSnapshot is the usage the current Session recorded. Without a Session
-// there is none: Store.Usage reports zero for a nil Store.
 func (s *interactiveSession) usageSnapshot() interaction.DisplayUsage {
 	summary, _ := s.conversation.currentStore().Usage()
 	return newDisplayUsage(summary.Total)
@@ -719,7 +717,6 @@ func (s *interactiveSession) addThroughput(tokens int64, span time.Duration) {
 	s.throughput.Duration += span
 }
 
-// saveSettings saves changes to the user settings file when called.
 func saveSettings(ctx context.Context, paths config.Paths, changes map[config.Setting]string) func() error {
 	return func() error {
 		if err := config.SaveSettingsFile(ctx, paths, changes); err != nil {

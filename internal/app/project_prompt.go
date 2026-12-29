@@ -25,19 +25,11 @@ const (
 	projectAgentsBoundaryLabel = "Project guidance from %s:\n"
 )
 
-// instructions is the instruction text a run reads from disk once, at
-// startup. system is the SYSTEM.md base, empty when the built-in default
-// applies; guidance holds AGENTS.md and APPEND_SYSTEM.md with their labels.
 type instructions struct {
 	system   string
 	guidance string
 }
 
-// readInstructions reads the instruction files for one run. The base comes
-// from the project SYSTEM.md when trusted, then the global SYSTEM.md. The
-// project AGENTS.md follows when trusted, then APPEND_SYSTEM.md using the same
-// precedence so explicit instructions win. Project files are only read when
-// the trust decision allows it; global user files are always eligible.
 func readInstructions(
 	workspace *tool.Workspace,
 	configuration config.Config,
@@ -67,10 +59,6 @@ func readInstructions(
 	return read, nil
 }
 
-// systemPrompt composes the system prompt over tools: the base, or the
-// built-in default that lists the tools, then the guidance. A non-empty skill
-// catalog is appended last as a name+description list so a custom SYSTEM.md
-// still receives it.
 func (i instructions) systemPrompt(tools []agent.Tool, workspace *tool.Workspace, catalog skill.Catalog) string {
 	base := i.system
 	if base == "" {
@@ -79,8 +67,6 @@ func (i instructions) systemPrompt(tools []agent.Tool, workspace *tool.Workspace
 	return appendSkillsPrompt(base+i.guidance, catalog)
 }
 
-// resolvePromptBase reads the base system prompt following Pi's SYSTEM.md
-// discovery: project when trusted, then global. Neither present yields "".
 func resolvePromptBase(
 	workspace *tool.Workspace,
 	configuration config.Config,

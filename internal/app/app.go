@@ -324,8 +324,6 @@ func (a *application) Print(
 	}, environment.tools); err != nil {
 		return err
 	}
-	// Print has no person to ask, for the main agent or a subagent, and its
-	// subagents share the model services it creates.
 	policy := runPolicy{limits: autoRunLimits(configured.configuration, environment.guardAdapter.autoActive()), shareChildService: true}
 	loop, err := a.newRunLoop(configured, environment.tools, environment.guardAdapter, policy)
 	if err != nil {
@@ -430,8 +428,6 @@ func (a *application) Interactive(
 	}
 	var runner *interactiveSession
 	defer func() { returnErr = errors.Join(returnErr, environment.tasks.Close()) }()
-	// Settings may have replaced the startup web state and MCP owner; close
-	// the ones published last.
 	current := func() runtimeSnapshot {
 		if runner != nil {
 			return runner.settingsSnapshot()
@@ -547,8 +543,6 @@ func (a *application) checkForUpdate(
 	}, nil
 }
 
-// runEnvironment is one run's process resources and its startup runtime,
-// whose Loop each frontend builds for itself.
 type runEnvironment struct {
 	runtimeSnapshot
 	workspace *tool.Workspace
@@ -556,11 +550,9 @@ type runEnvironment struct {
 	// together when startup or Settings publishes a tool/prompt snapshot.
 	baseTools []agent.Tool
 	// tasks may be nil; its owner closes it when the environment ends.
-	tasks      *tool.Tasks
-	skills     skill.Catalog
-	skillDiags []skill.Diagnostic
-	// instructions is the instruction text read at startup; settings
-	// changes compose the system prompt from it without rereading files.
+	tasks        *tool.Tasks
+	skills       skill.Catalog
+	skillDiags   []skill.Diagnostic
 	instructions instructions
 	trust        trust.Resolution
 	guard        *guard.Guard
@@ -842,8 +834,7 @@ func (a *application) initializeConfiguredModel(configured *configuredModel) err
 }
 
 type interactiveSession struct {
-	// runtime is the published runtime; read it through settingsSnapshot.
-	runtime        runtimeSnapshot // protected by stateMu
+	runtime        runtimeSnapshot
 	mcpLoaded      *mcpLoadedTools // protected by stateMu; current main Run only
 	lifecycle      settingsLifecycle
 	catalog        sessionCatalog

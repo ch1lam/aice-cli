@@ -80,7 +80,6 @@ func (s *interactiveSession) bindQuestionTool() {
 	if s == nil {
 		return
 	}
-	// Every tool set the Session composes shares these host-tool instances.
 	for _, current := range s.baseTools {
 		if setter, ok := current.(questionAskerSetter); ok {
 			setter.SetAsker(s)

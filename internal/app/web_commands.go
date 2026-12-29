@@ -146,8 +146,6 @@ func nextInstanceID(provider string, existing map[string]config.WebService) stri
 	}
 }
 
-// saveWebCredential saves the credential and commits the configuration that
-// caches it; the bound web state keeps the credential it was built with.
 func (s *interactiveSession) saveWebCredential(ctx context.Context, paths config.Paths, id, secret string) error {
 	save := config.SaveWebCredentialFile
 	if s.application != nil && s.application.dependencies.saveWebCredential != nil {
@@ -382,8 +380,6 @@ func formatPriority(priority []string) string {
 	return strings.Join(priority, ", ")
 }
 
-// saveWeb persists one patch and commits the web state it binds for the next
-// run. A failed save leaves the current runtime untouched.
 func (s *interactiveSession) saveWeb(ctx context.Context, patch config.WebPatch, message string) (actionResult, error) {
 	if s.application == nil {
 		return actionResult{}, fmt.Errorf("app: application is required")
@@ -418,9 +414,6 @@ func (s *interactiveSession) saveWeb(ctx context.Context, patch config.WebPatch,
 	return actionResult{output: strings.Join(lines, "\n"), committed: true, resourcesChanged: true}, nil
 }
 
-// bindWebSettings binds the web state configuration selects. Unlike startup,
-// a Settings change fails rather than leave search or fetch misconfigured.
-// The returned state owns its backend until commitRuntime takes it.
 func (s *interactiveSession) bindWebSettings(configuration config.Config) (webState, error) {
 	state := bindWeb(s.application.webBackends(), configuration.Web)
 	if state.configErr != nil {

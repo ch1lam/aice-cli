@@ -11,9 +11,6 @@ import (
 	"github.com/ch1lam/aice-cli/internal/provider/codex"
 )
 
-// Model selection operations commit under the caller's settings reservation.
-// They do not acquire a second reservation. The returned flag reports whether
-// startup sources override any preference saved here.
 func (s *interactiveSession) selectProvider(ctx context.Context, value string) (overridden bool, err error) {
 	if !supportedProvider(s.providers, value) {
 		return false, fmt.Errorf(
@@ -47,7 +44,6 @@ func (s *interactiveSession) selectProvider(ctx context.Context, value string) (
 		return false, err
 	}
 	next.Model = model.ID
-	// Unlike a model choice, a provider choice must be ready to run.
 	if !providerConfigured(s.providers, next) {
 		return false, credentialNotConfiguredError(s.providers, next)
 	}

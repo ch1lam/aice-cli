@@ -26,8 +26,6 @@ type interactiveRun struct {
 	model     llm.Model
 }
 
-// mainRunSnapshot is what a main run freezes: the published runtime and the
-// history its prompt extends.
 type mainRunSnapshot struct {
 	runtimeSnapshot
 	state   *mainRunState

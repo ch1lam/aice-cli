@@ -124,8 +124,6 @@ func (s *interactiveSession) applySettingsReserved(ctx context.Context, request 
 	if changesMode && yolo && candidate.PermissionMode == config.PermissionModeAuto {
 		return result, fmt.Errorf("--yolo cannot be combined with permission mode auto")
 	}
-	// The Session's permission mode follows the saved one before the new
-	// runtime is published.
 	save := func() error {
 		if err := config.SaveSettingsPatch(ctx, candidate.Paths, patch); err != nil {
 			return err

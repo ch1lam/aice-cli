@@ -257,8 +257,6 @@ func TestSessionResumePreservesCurrentOnFailureAndRestoresSources(t *testing.T) 
 	}
 }
 
-// The status line shows the usage the current Session recorded: none after
-// /new, and the resumed Session's totals after /resume.
 func TestRuntimeUsageFollowsCurrentSession(t *testing.T) {
 	t.Parallel()
 	s := browserHarness(t)

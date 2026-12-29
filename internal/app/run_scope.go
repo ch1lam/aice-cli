@@ -59,8 +59,6 @@ func (r runScope) input(model llm.Model, systemPrompt string, options llm.Stream
 	}
 }
 
-// mainInput is input plus what every main run takes from its runtime and
-// background tasks: provider-hosted web search and task notifications.
 func (r runScope) mainInput(runtime runtimeSnapshot, tasks *tool.Tasks, history []llm.AgentMessage, prompt llm.UserMessage) agent.RunInput {
 	input := r.input(runtime.model, runtime.systemPrompt, runtime.options, history, prompt)
 	input.WebSearch = runtime.web.webSearch()
@@ -68,27 +66,14 @@ func (r runScope) mainInput(runtime runtimeSnapshot, tasks *tool.Tasks, history 
 	return input
 }
 
-// runPolicy is what a frontend decides for its runs and their subagents:
-// who answers Guard asks, the limits every Loop keeps, how subagents get a
-// model service, and whether a frontend follows them.
 type runPolicy struct {
-	// ask answers Guard asks through a person; nil denies them, as in Print,
-	// which has no one to ask.
-	ask    agent.GuardAskHandler
-	limits agent.RunLimits
-	// shareChildService initializes the subagents' model when a run first
-	// resolves it, so every child shares its service and one that cannot be
-	// created fails the agent call before a child starts. Otherwise each
-	// child Loop creates its own service.
+	ask               agent.GuardAskHandler
+	limits            agent.RunLimits
 	shareChildService bool
-	// publish delivers subagent runs to a frontend that follows them; nil
-	// when none does. describe projects their tool calls for it.
-	publish  func(context.Context, interaction.AgentUpdate)
-	describe toolDescriber
+	publish           func(context.Context, interaction.AgentUpdate)
+	describe          toolDescriber
 }
 
-// newRunLoop builds a Loop on model under policy, creating the model's
-// service when it has none.
 func (a *application) newRunLoop(model configuredModel, tools []agent.Tool, guard agent.Guard, policy runPolicy) (*agent.Loop, error) {
 	if err := a.initializeConfiguredModel(&model); err != nil {
 		return nil, err

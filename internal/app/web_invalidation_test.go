@@ -68,7 +68,6 @@ func TestWebActionEffectsKeepOrInvalidateHeldRuns(t *testing.T) {
 				_, request.Auth = newScriptedUI("native")
 				wantRevision, wantBackends = 1, 1
 			case "credential then prepare failure":
-				// The credential commit builds a Loop; the instance commit cannot.
 				record, builds := s.application.dependencies.newModel, 0
 				s.application.dependencies.newModel = func(c config.Config) (llm.Streamer, error) {
 					if builds++; builds > 1 {

@@ -111,8 +111,6 @@ func (s *interactiveSession) login(
 			)
 		}
 	}
-	// Prepare and validate the whole preference change before writing it. The
-	// endpoint reaches this login's configuration only through WithSettings.
 	if provider == string(custom.ProviderID) && customModel != "" {
 		if strings.ContainsAny(customModel, " \t\r\n") {
 			return result, fmt.Errorf("app: model must not contain whitespace")
