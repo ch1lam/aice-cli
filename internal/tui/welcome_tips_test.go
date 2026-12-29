@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"cmp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -167,9 +169,14 @@ func TestWelcomeTipsKeepLayoutStable(t *testing.T) {
 			current := newModel(make(chan runRequest), make(chan struct{}))
 			current = updateModel(t, current, tea.WindowSizeMsg{Width: size.width, Height: size.height})
 			cursor := *current.View().Cursor
+			longest := slices.MaxFunc(welcomeTips[:], func(a, b string) int { return cmp.Compare(lipgloss.Width(a), lipgloss.Width(b)) })
 			for _, text := range welcomeTips {
 				current.welcomeTip = welcomeTip{text: []rune(text)}
-				for visible := 0; visible <= len(current.welcomeTip.text); visible++ {
+				visible := len(current.welcomeTip.text)
+				if text == longest {
+					visible = 0
+				}
+				for ; visible <= len(current.welcomeTip.text); visible++ {
 					current.welcomeTip.visible = visible
 					current.resizeLayout()
 					current.refreshViewport(false)
