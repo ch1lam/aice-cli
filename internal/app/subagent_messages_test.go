@@ -40,10 +40,13 @@ func (m *messagingModel) Stream(ctx context.Context, request llm.Request) (llm.S
 		return m.child(ctx, request, turn)
 	}
 	last := request.Messages[len(request.Messages)-1]
-	if result, ok := last.(llm.ToolResultMessage); ok && result.ToolName == "agent" {
-		m.mu.Lock()
-		m.id = taskIDPattern.FindString(result.Content[0].Text)
-		m.mu.Unlock()
+	// A fast child's notification can already follow a tool result.
+	for _, message := range request.Messages {
+		if result, ok := message.(llm.ToolResultMessage); ok && result.ToolName == "agent" {
+			m.mu.Lock()
+			m.id = taskIDPattern.FindString(result.Content[0].Text)
+			m.mu.Unlock()
+		}
 	}
 	return m.parent(m, request, last), nil
 }
@@ -208,17 +211,17 @@ func TestSendMessageInterruptsRunningSubagent(t *testing.T) {
 			return textEventStream(request.Model, "redirected report", llm.Usage{}, llm.StopReasonStop), nil
 		},
 		parent: func(m *messagingModel, request llm.Request, last llm.AgentMessage) llm.Stream {
+			for _, message := range request.Messages {
+				if result, ok := message.(llm.ToolResultMessage); ok && result.ToolName == "send_message" {
+					interrupted = result.Content[0].Text
+				}
+			}
 			if strings.Contains(noticeText(last), "redirected report") {
 				return textEventStream(request.Model, "parent done", llm.Usage{}, llm.StopReasonStop)
 			}
-			if result, ok := last.(llm.ToolResultMessage); ok {
-				switch result.ToolName {
-				case "agent":
-					<-started
-					return m.call(request, "stop", "send_message", map[string]any{"to": m.taskID(), "message": "stop that; check the cache", "interrupt": true})
-				case "send_message":
-					interrupted = result.Content[0].Text
-				}
+			if result, ok := last.(llm.ToolResultMessage); ok && result.ToolName == "agent" {
+				<-started
+				return m.call(request, "stop", "send_message", map[string]any{"to": m.taskID(), "message": "stop that; check the cache", "interrupt": true})
 			}
 			if len(request.Messages) == 1 {
 				return m.call(request, "start", "agent", map[string]any{"description": "probe", "prompt": "look around", "subagent_type": "explore"})
