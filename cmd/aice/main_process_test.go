@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -22,32 +21,14 @@ import (
 	"github.com/ch1lam/aice-cli/internal/config"
 )
 
-// Captured before TestMain isolates HOME. The build needs the same module and
-// build caches used by go test; the AICE child receives a separate allowlist.
-var processBuildEnvironment = os.Environ()
+// runAsAICE makes this test binary run main instead of its tests, so process
+// tests drive the real entry point without linking a second binary.
+const runAsAICE = "AICE_TEST_RUN_MAIN"
 
 func TestBinaryPrint(t *testing.T) {
-	binary := filepath.Join(t.TempDir(), "aice")
-	if runtime.GOOS == "windows" {
-		binary += ".exe"
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
-	defer cancel()
-	// Race and non-race dependencies use distinct cache entries. Match the
-	// parent test so a cold CI runner does not compile the whole graph twice.
-	args := []string{"build", "-o", binary}
-	if binaryPrintRaceEnabled {
-		args = append(args, "-race")
-	}
-	args = append(args, ".")
-	build := exec.CommandContext(ctx, filepath.Join(runtime.GOROOT(), "bin", "go"), args...)
-	build.Env = append(processBuildEnvironment, "GOTOOLCHAIN=local", "GOPROXY=off", "GOSUMDB=off", "GOFLAGS=", "GOOS="+runtime.GOOS, "GOARCH="+runtime.GOARCH)
-	output, err := build.CombinedOutput()
-	if ctx.Err() != nil {
-		t.Fatalf("build aice watchdog expired: %v\n%s", ctx.Err(), output)
-	}
+	binary, err := os.Executable()
 	if err != nil {
-		t.Fatalf("build aice: %v\n%s", err, output)
+		t.Fatal(err)
 	}
 
 	t.Run("text stdout and successful exit", func(t *testing.T) {
@@ -264,6 +245,7 @@ func runBinaryPrint(t *testing.T, binary, endpoint string, wantExit int, extra .
 	command.Dir = workspace
 	command.Env = []string{
 		"HOME=" + home, "USERPROFILE=" + home, "APPDATA=" + home, "LOCALAPPDATA=" + home, "XDG_CONFIG_HOME=" + home,
+		runAsAICE + "=1",
 		"TMPDIR=" + temp, "TMP=" + temp, "TEMP=" + temp,
 		config.EnvCustomAPIKey + "=fixture-key", config.EnvCustomBaseURL + "=" + endpoint,
 	}

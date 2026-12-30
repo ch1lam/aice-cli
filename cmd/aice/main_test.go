@@ -11,6 +11,10 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	if os.Getenv(runAsAICE) != "" {
+		main()
+	}
+
 	testHome, err := os.MkdirTemp("", "aice-cmd-test-home-")
 	if err != nil {
 		_, _ = fmt.Fprintln(os.Stderr, "create isolated test home:", err)
