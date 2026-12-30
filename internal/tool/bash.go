@@ -156,12 +156,21 @@ func (b *Bash) Execute(ctx context.Context, call llm.ToolCall) (llm.ToolResult, 
 		cleanup()
 	}
 	text := output.String()
-	if errors.Is(commandCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil {
-		text = appendStatus(text, fmt.Sprintf("command timed out after %s", timeout))
-		return textResult(call, text, true), nil
-	}
 	if err := ctx.Err(); err != nil {
 		return llm.ToolResult{}, err
+	}
+	// Only a command that exited 0 reports ErrWaitDelay, even if the timeout
+	// passed while its output drained.
+	if errors.Is(runErr, exec.ErrWaitDelay) {
+		status := "exit code: 0; a child process still held the output, so anything it prints later is lost"
+		if b.SupportsBackground() {
+			status += "; start long-running commands with run_in_background instead of &"
+		}
+		return textResult(call, appendStatus(text, status), false), nil
+	}
+	if errors.Is(commandCtx.Err(), context.DeadlineExceeded) {
+		text = appendStatus(text, fmt.Sprintf("command timed out after %s", timeout))
+		return textResult(call, text, true), nil
 	}
 	if runErr == nil {
 		return textResult(call, appendStatus(text, "exit code: 0"), false), nil

@@ -111,6 +111,39 @@ func TestBashExecuteReportsExitAndTimeout(t *testing.T) {
 	}
 }
 
+// A child left running with & keeps the output pipe open after the shell
+// exits. The command's own output and status are still the result.
+func TestBashExecuteReturnsWhenAChildHoldsTheOutput(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name, ending, status string
+		isError              bool
+	}{
+		{name: "success", ending: "exit 0", status: "exit code: 0; a child process"},
+		{name: "failure", ending: "exit 7", status: "exit code: 7", isError: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			workspace, _ := newWorkspace(t)
+			bash := newBash(t, workspace)
+			started := time.Now()
+			result, err := bash.Execute(t.Context(), toolCall(t, "bash", map[string]any{
+				"command": "sleep 20 & printf 'started\\n'; " + test.ending,
+			}))
+			if err != nil {
+				t.Fatalf("Execute() error = %v", err)
+			}
+			text := resultText(t, result)
+			if result.IsError != test.isError || !strings.HasPrefix(text, "started\n") || !strings.Contains(text, test.status) {
+				t.Fatalf("Execute() isError = %v, text = %q", result.IsError, text)
+			}
+			if elapsed := time.Since(started); elapsed > 10*time.Second {
+				t.Fatalf("Execute() took %s, want it not to wait for the child", elapsed)
+			}
+		})
+	}
+}
+
 func TestBashExecuteBoundsCombinedOutput(t *testing.T) {
 	t.Parallel()
 	workspace, _ := newWorkspace(t)

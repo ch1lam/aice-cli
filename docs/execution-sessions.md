@@ -561,6 +561,12 @@ credentials/prompt content out of logs.
   a Job Object; optional WSL uses a Linux process group and stdin lifetime channel,
   with bounded launcher cleanup, without shutting down the distribution. See
   [runtime helpers](installation.md#runtime-helpers).
+  A foreground command ends when its shell exits. If a child started with `&`
+  still holds the output one second later, the result carries the output so
+  far and the exit code; after exit code 0 it also says that later output is
+  lost. On Unix that child keeps running outside any task, and writing to the
+  closed output can end it; Windows and WSL end it with the command. Use a
+  [background task](#background-tasks) for a process that must keep running.
 
 ### Background tasks
 
