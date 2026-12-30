@@ -469,7 +469,7 @@ func (a *application) generateCompactionSummary(
 			err,
 		)
 	}
-	loop, err := agent.NewLoop(configured.service, nil, agent.WithRunLimits(runLimits(configured.configuration)))
+	loop, err := a.newLoop(configured.service, nil, agent.WithRunLimits(runLimits(configured.configuration)))
 	if err != nil {
 		return "", llm.Usage{}, fmt.Errorf(
 			"app: create compaction loop: %w",

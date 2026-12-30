@@ -74,11 +74,19 @@ type runPolicy struct {
 	describe          toolDescriber
 }
 
+// newLoop applies the injected retry policy to every Loop the application runs.
+func (a *application) newLoop(model agent.Model, tools []agent.Tool, options ...agent.LoopOption) (*agent.Loop, error) {
+	if a.dependencies.retry != nil {
+		options = append(options, agent.WithRetryPolicy(*a.dependencies.retry))
+	}
+	return agent.NewLoop(model, tools, options...)
+}
+
 func (a *application) newRunLoop(model configuredModel, tools []agent.Tool, guard agent.Guard, policy runPolicy) (*agent.Loop, error) {
 	if err := a.initializeConfiguredModel(&model); err != nil {
 		return nil, err
 	}
-	loop, err := agent.NewLoop(model.service, tools, agent.WithGuard(guard), agent.WithGuardAskHandler(policy.ask), agent.WithRunLimits(policy.limits))
+	loop, err := a.newLoop(model.service, tools, agent.WithGuard(guard), agent.WithGuardAskHandler(policy.ask), agent.WithRunLimits(policy.limits))
 	if err != nil {
 		return nil, fmt.Errorf("app: create agent loop: %w", err)
 	}

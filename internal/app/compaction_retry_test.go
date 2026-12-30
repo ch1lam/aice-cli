@@ -42,7 +42,7 @@ func TestCompactionRetryUsesFinalSummaryAndAllAttemptUsage(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = store.Close() })
 			model := &retrySummaryModel{text: test.text, finalErr: test.err}
-			application := &application{dependencies: dependencies{compactionKeepRecentTokens: 1}}
+			application := &application{dependencies: dependencies{compactionKeepRecentTokens: 1, retry: fastRetry()}}
 			configured := configuredModel{service: model, model: llm.Model{ID: "summary", API: "test-api", Provider: "test-provider", ContextWindow: 100000, MaxTokens: 1000}}
 			_, err = application.compactSession(t.Context(), store, &configured)
 			if model.calls != 2 {

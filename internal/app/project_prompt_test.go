@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -555,8 +556,16 @@ func isolatedUserHome(t *testing.T) func() (string, error) {
 	}
 }
 
+// fastRetry keeps the default retry count without its seconds of backoff.
+func fastRetry() *agent.RetryPolicy {
+	policy := agent.DefaultRetryPolicy()
+	policy.BaseDelay = time.Millisecond
+	return &policy
+}
+
 // newTestCommand wraps newCommand and isolates skill discovery from the
-// developer's home unless the test already injected userHomeDir.
+// developer's home unless the test already injected userHomeDir. Retries
+// use fastRetry.
 func newTestCommand(t *testing.T, deps dependencies) (*cobra.Command, error) {
 	t.Helper()
 	if deps.ensureHelpers == nil {
@@ -564,6 +573,9 @@ func newTestCommand(t *testing.T, deps dependencies) (*cobra.Command, error) {
 	}
 	if deps.userHomeDir == nil {
 		deps.userHomeDir = isolatedUserHome(t)
+	}
+	if deps.retry == nil {
+		deps.retry = fastRetry()
 	}
 	return newCommand(deps)
 }

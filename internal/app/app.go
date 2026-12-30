@@ -63,6 +63,7 @@ type dependencies struct {
 	runTUI                     func(context.Context, interaction.Frontend, tui.Options) error
 	runTrustTUI                func(context.Context, tui.TrustPromptOptions) (trust.Choice, error)
 	compactionKeepRecentTokens int64
+	retry                      *agent.RetryPolicy // nil uses the Loop default
 	providers                  []provider.Provider
 	userHomeDir                func() (string, error)
 	claudeLogin                func(context.Context, io.Writer) (config.ClaudeSubscriptionCredentials, error)
