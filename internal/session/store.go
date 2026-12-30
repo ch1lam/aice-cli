@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/ch1lam/aice-cli/internal/durable"
 )
 
 const maxRecordBytes = 64 * 1024 * 1024
@@ -91,7 +93,7 @@ func Create(ctx context.Context, path string, metadata Metadata) (*Store, error)
 	if err := writeRecord(file, data); err != nil {
 		return nil, cleanup(fmt.Errorf("session: write header: %w", err))
 	}
-	if err := file.Sync(); err != nil {
+	if err := durable.Sync(file); err != nil {
 		return nil, cleanup(fmt.Errorf("session: sync header: %w", err))
 	}
 	appendFile, err := os.OpenFile(path, os.O_RDWR|os.O_APPEND, 0)
@@ -143,7 +145,7 @@ func openStore(ctx context.Context, path string, repair bool) (*Store, error) {
 				closeWriter(file),
 			)
 		}
-		if err := file.Sync(); err != nil {
+		if err := durable.Sync(file); err != nil {
 			return nil, errors.Join(
 				fmt.Errorf("session: sync recovered file: %w", err),
 				closeWriter(file),
@@ -396,7 +398,7 @@ func (s *Store) appendData(
 		return fmt.Errorf("session: stat before %s append: %w", label, err)
 	}
 	rollback := func(cause error) error {
-		if err := errors.Join(s.lockFile.Truncate(info.Size()), s.lockFile.Sync()); err != nil {
+		if err := errors.Join(s.lockFile.Truncate(info.Size()), durable.Sync(s.lockFile)); err != nil {
 			s.broken = fmt.Errorf("session: an earlier write could not be rolled back; reopen the Session: %w", errors.Join(cause, err))
 			return s.broken
 		}
@@ -405,7 +407,7 @@ func (s *Store) appendData(
 	if err := writeRecord(s.file, data); err != nil {
 		return rollback(fmt.Errorf("session: append %s: %w", label, err))
 	}
-	if err := s.file.Sync(); err != nil {
+	if err := durable.Sync(s.file); err != nil {
 		return rollback(fmt.Errorf("session: sync %s: %w", label, err))
 	}
 	return nil

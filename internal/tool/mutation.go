@@ -10,6 +10,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+
+	"github.com/ch1lam/aice-cli/internal/durable"
 )
 
 // mutationFile is the temporary file owned by one synchronous atomic write.
@@ -18,6 +20,11 @@ type mutationFile interface {
 	Sync() error
 	Close() error
 }
+
+// flushedFile flushes through durable.
+type flushedFile struct{ *os.File }
+
+func (f flushedFile) Sync() error { return durable.Sync(f.File) }
 
 // mutationOps keeps fault injection local to the atomic commit boundary.
 type mutationOps struct {
@@ -29,7 +36,11 @@ type mutationOps struct {
 func defaultMutationOps() mutationOps {
 	return mutationOps{
 		open: func(path string, flags int, mode os.FileMode) (mutationFile, error) {
-			return os.OpenFile(path, flags, mode)
+			file, err := os.OpenFile(path, flags, mode)
+			if err != nil {
+				return nil, err
+			}
+			return flushedFile{file}, nil
 		},
 		rename: os.Rename,
 		remove: os.Remove,

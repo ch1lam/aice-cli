@@ -13,6 +13,8 @@ import (
 	"runtime"
 	"syscall"
 	"time"
+
+	"github.com/ch1lam/aice-cli/internal/durable"
 )
 
 // Win32 error codes are spelled here so retry behavior can be exercised on
@@ -73,7 +75,7 @@ func Write(ctx context.Context, path string, data []byte) error {
 	}
 	defer os.Remove(file.Name())
 	_, writeErr := file.Write(data)
-	syncErr := file.Sync()
+	syncErr := durable.Sync(file)
 	closeErr := file.Close()
 	if err := errors.Join(writeErr, syncErr, closeErr); err != nil {
 		return err

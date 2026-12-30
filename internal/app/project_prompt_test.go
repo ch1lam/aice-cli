@@ -14,6 +14,7 @@ import (
 	"github.com/ch1lam/aice-cli/internal/agent"
 	"github.com/ch1lam/aice-cli/internal/config"
 	"github.com/ch1lam/aice-cli/internal/hostpath"
+	"github.com/ch1lam/aice-cli/internal/llm"
 	"github.com/ch1lam/aice-cli/internal/provider/deepseek"
 	"github.com/ch1lam/aice-cli/internal/skill"
 	"github.com/ch1lam/aice-cli/internal/tool"
@@ -563,9 +564,19 @@ func fastRetry() *agent.RetryPolicy {
 	return &policy
 }
 
+// pacedModel answers after two milliseconds, as any real model does. Usage
+// counts toward the next compaction only when its millisecond timestamp is
+// after the previous summary's, which an instant fake cannot guarantee.
+type pacedModel struct{ llm.Streamer }
+
+func (m pacedModel) Stream(ctx context.Context, request llm.Request) (llm.Stream, error) {
+	time.Sleep(2 * time.Millisecond)
+	return m.Streamer.Stream(ctx, request)
+}
+
 // newTestCommand wraps newCommand and isolates skill discovery from the
-// developer's home unless the test already injected userHomeDir. Retries
-// use fastRetry.
+// developer's home unless the test already injected userHomeDir. Models are
+// paced and retries use fastRetry.
 func newTestCommand(t *testing.T, deps dependencies) (*cobra.Command, error) {
 	t.Helper()
 	if deps.ensureHelpers == nil {
@@ -573,6 +584,15 @@ func newTestCommand(t *testing.T, deps dependencies) (*cobra.Command, error) {
 	}
 	if deps.userHomeDir == nil {
 		deps.userHomeDir = isolatedUserHome(t)
+	}
+	if newModel := deps.newModel; newModel != nil {
+		deps.newModel = func(configuration config.Config) (llm.Streamer, error) {
+			model, err := newModel(configuration)
+			if err != nil || model == nil {
+				return model, err
+			}
+			return pacedModel{model}, nil
+		}
 	}
 	if deps.retry == nil {
 		deps.retry = fastRetry()
