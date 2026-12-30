@@ -17,6 +17,7 @@ import (
 
 // Real Cobra + Bubble Tea input/rendering, with only a loopback MCP endpoint.
 func TestMCPManagementTUI(t *testing.T) {
+	t.Parallel()
 	endpoint, initialized, calls, closed := mcpStartupServer(t)
 	oauth := newMCPLoginFixture(t)
 	paths := authTestPaths(t)

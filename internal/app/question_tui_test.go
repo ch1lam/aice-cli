@@ -18,6 +18,7 @@ import (
 // Exercise the CLI, application question bridge and real Bubble Tea input path
 // with a scripted provider and isolated settings.
 func TestQuestionTUI(t *testing.T) {
+	t.Parallel()
 	backend := &toolLoopModel{firstCall: &llm.ToolCall{
 		ID: "question-1", Name: "request_user_input", Arguments: []byte(`{"questions":[
 		{"id":"mode","question":"Choose a mode","options":[

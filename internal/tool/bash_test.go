@@ -91,7 +91,7 @@ func TestBashExecuteReportsExitAndTimeout(t *testing.T) {
 
 	started := time.Now()
 	result, err = bash.Execute(t.Context(), toolCall(t, "bash", map[string]any{
-		"command": "(sleep 3; printf survived > child.txt) & wait",
+		"command": "(sleep 2; printf survived > child.txt) & wait",
 		"timeout": 1,
 	}))
 	if err != nil {
@@ -103,7 +103,7 @@ func TestBashExecuteReportsExitAndTimeout(t *testing.T) {
 	if elapsed := time.Since(started); elapsed > 10*time.Second {
 		t.Fatalf("Execute() timeout took %s, want process tree killed promptly", elapsed)
 	}
-	if remaining := 4*time.Second - time.Since(started); remaining > 0 {
+	if remaining := 2500*time.Millisecond - time.Since(started); remaining > 0 {
 		time.Sleep(remaining)
 	}
 	if _, statErr := os.Stat(filepath.Join(root, "child.txt")); !os.IsNotExist(statErr) {

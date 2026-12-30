@@ -152,6 +152,7 @@ func TestWSLCommandStdinTransport(t *testing.T) {
 }
 
 func TestWSLCommandCancellationKillsLinuxGroup(t *testing.T) {
+	t.Parallel()
 	shell := wslTestBash(t)
 	root := t.TempDir()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -198,6 +199,7 @@ ready:
 }
 
 func TestWSLCommandTimeoutStopsUnresponsiveLauncher(t *testing.T) {
+	t.Parallel()
 	wslTestBash(t)
 	root := t.TempDir()
 	launcher := filepath.Join(root, "unresponsive-launcher")

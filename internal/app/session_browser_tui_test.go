@@ -16,6 +16,7 @@ import (
 // Exercise history through the real CLI and Bubble Tea, using generated prose
 // and isolated settings. No provider request or user conversation is needed.
 func TestSessionBrowserTUI(t *testing.T) {
+	t.Parallel()
 	s := browserHarness(t)
 	for _, fixture := range []struct{ key, answer string }{
 		{"target", strings.Repeat("- History list item with **bold** 中文\n", 1000) + "\nİ中文 NEEDLE found in history"},

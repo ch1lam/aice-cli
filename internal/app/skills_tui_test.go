@@ -15,6 +15,7 @@ import (
 
 // Exercise the real CLI, composer, Guard and skill tool with an offline model.
 func TestSkillShortcutTUI(t *testing.T) {
+	t.Parallel()
 	paths := authTestPaths(t)
 	writeConfigFixture(t, paths.GlobalSettings, `{"provider":"custom","model":"test-model","custom_api_key":"fixture"}`)
 	model := &recordingModel{response: "Skill attached successfully."}

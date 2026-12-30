@@ -15,6 +15,7 @@ import (
 
 // Exercise the real command catalog through the CLI and Bubble Tea input path.
 func TestLoginTUI(t *testing.T) {
+	t.Parallel()
 	paths := authTestPaths(t)
 	writeConfigFixture(t, paths.GlobalSettings, `{"provider":"custom","model":"old-model"}`)
 	command, err := newTestCommand(t, dependencies{
@@ -45,9 +46,21 @@ func TestLoginTUI(t *testing.T) {
 	stopped := make(chan struct{})
 	go func() { defer close(stopped); done <- command.ExecuteContext(ctx) }()
 	t.Cleanup(func() { cancel(); input.Close(); reader.Close(); <-stopped })
+	// Supply a terminal size and force complete frames instead of matching cell diffs.
+	width := 120
+	send := func(value string) {
+		t.Helper()
+		if _, err := io.WriteString(input, value+fmt.Sprintf("\x1b[8;40;%dt", width)); err != nil {
+			t.Fatal(err)
+		}
+		width = 239 - width
+	}
 	var transcript strings.Builder
 	waitFor := func(want string) {
 		t.Helper()
+		// A resize sent during startup can be lost; keep asking for a repaint.
+		repaint := time.NewTicker(250 * time.Millisecond)
+		defer repaint.Stop()
 		var recent strings.Builder
 		for {
 			select {
@@ -58,21 +71,14 @@ func TestLoginTUI(t *testing.T) {
 				if strings.Contains(recent.String(), want) {
 					return
 				}
+			case <-repaint.C:
+				send("")
 			case err := <-done:
 				t.Fatalf("command stopped while waiting for %q: %v\n%s", want, err, transcript.String())
 			case <-ctx.Done():
 				t.Fatalf("terminal never displayed %q\n%s", want, transcript.String())
 			}
 		}
-	}
-	// Supply a terminal size and force complete frames instead of matching cell diffs.
-	width := 120
-	send := func(value string) {
-		t.Helper()
-		if _, err := io.WriteString(input, value+fmt.Sprintf("\x1b[8;40;%dt", width)); err != nil {
-			t.Fatal(err)
-		}
-		width = 239 - width
 	}
 	send("")
 	waitFor("AICE")
